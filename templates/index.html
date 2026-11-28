@@ -20,7 +20,8 @@
     </style>
 </head>
 <body class="selva-bg min-h-screen text-hueso font-sans antialiased overflow-x-hidden">
-{% set abierta = pedido_actual is not none %}
+{% set abierta = cuentas|length > 0 %}
+{% set es_personal = rol in ('mesero', 'admin') %}
 <div class="flex gap-4 p-3 sm:p-4 pb-28 lg:pb-4 max-w-[110rem] mx-auto">
 
     <nav aria-label="Principal" class="glass hidden md:flex flex-col items-center gap-3 w-[4.5rem] shrink-0 rounded-3xl py-5 sticky top-4 h-[calc(100vh-2rem)]">
@@ -55,7 +56,15 @@
                 {% else %}
                 <a href="{{ url_for('ruleta.vista') }}" class="inline-flex items-center gap-2 rounded-xl border border-ambar-500/50 bg-ambar-500/10 px-4 py-2.5 text-sm hover:bg-ambar-500/20 transition" title="Ruleta de la Suerte"><i class="fa-solid fa-dharmachakra text-ambar-300" aria-hidden="true"></i>Cada plato = 1 giro de ruleta</a>
                 {% endif %}
-                <a href="/admin" class="inline-flex items-center gap-2 rounded-xl border border-ambar-300/50 text-ambar-300 font-semibold px-4 py-2.5 hover:bg-ambar-300/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ambar-300"><i class="fa-solid fa-lock text-sm" aria-hidden="true"></i>Administrador</a>
+                {% if mesero_nombre %}
+                <span class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold"><i class="fa-solid fa-clipboard-list text-ambar-300" aria-hidden="true"></i>Atiende: {{ mesero_nombre }}</span>
+                {% endif %}
+                {% if es_personal %}
+                <a href="{{ url_for('panel_mesero') }}" class="inline-flex items-center gap-2 rounded-xl border border-white/25 font-semibold px-4 py-2.5 hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ambar-300"><i class="fa-solid fa-table-list text-sm" aria-hidden="true"></i>Panel del mesero</a>
+                {% endif %}
+                {% if rol == 'admin' %}
+                <a href="{{ url_for('admin_dashboard') }}" class="inline-flex items-center gap-2 rounded-xl border border-ambar-300/50 text-ambar-300 font-semibold px-4 py-2.5 hover:bg-ambar-300/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ambar-300"><i class="fa-solid fa-lock-open text-sm" aria-hidden="true"></i>Administración</a>
+                {% endif %}
                 <a href="/logout" class="md:hidden inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 font-semibold"><i class="fa-solid fa-right-from-bracket text-sm" aria-hidden="true"></i>Salir</a>
             </div>
         </header>
@@ -135,10 +144,11 @@
                         <ul id="lineas" class="divide-y divide-white/10"></ul>
                     </div>
                     {% if abierta %}
+                    {% for cuenta in cuentas %}
                     <div class="pt-3 pb-1">
-                        <p class="text-[11px] font-bold tracking-[.2em] uppercase text-esmeralda-300">Ya en cocina</p>
+                        <p class="flex items-center justify-between gap-2 text-[11px] font-bold tracking-[.2em] uppercase text-esmeralda-300"><span class="truncate"><i class="fa-solid fa-user mr-1.5" aria-hidden="true"></i>{{ cuenta.etiqueta_cuenta }} · en cocina</span><span class="tracking-normal text-xs">S/ {{ "%.2f"|format(cuenta.total) }}</span></p>
                         <ul class="divide-y divide-white/10">
-                            {% for detalle in pedido_actual.detalles %}
+                            {% for detalle in cuenta.detalles %}
                             <li class="flex items-center gap-3 py-2.5 text-sm">
                                 <span class="font-bold text-ambar-300 w-7 shrink-0">{{ detalle.cantidad }}×</span>
                                 <span class="flex-1 min-w-0"><span class="block font-semibold truncate">{{ detalle.plato.nombre if detalle.plato else 'Producto eliminado' }}</span><span class="text-xs text-selva-200">{{ detalle.hora_pedido.strftime('%I:%M %p') }}</span></span>
@@ -147,17 +157,34 @@
                             {% endfor %}
                         </ul>
                     </div>
+                    {% endfor %}
                     {% else %}
                     <p id="cuenta-vacia" class="py-8 text-center text-sm text-selva-200"><i class="fa-solid fa-utensils block text-2xl text-ambar-500 mb-3" aria-hidden="true"></i>Agrega algo de la carta para empezar.</p>
                     {% endif %}
                 </div>
+                <div class="px-5 pt-3 pb-3 border-t border-white/10">
+                    <label for="cuenta-destino" class="block text-[11px] font-bold tracking-[.2em] uppercase text-ambar-300 mb-2">¿A nombre de quién?</label>
+                    <select id="cuenta-destino" name="cuenta" form="form-pedidos" class="campo campo-oscuro !py-2.5 text-sm font-semibold">
+                        {% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if c.id == cuenta_sugerida }}>{{ c.etiqueta_cuenta }} · S/ {{ "%.2f"|format(c.total) }}</option>{% endfor %}
+                        <option value="nueva" {{ 'selected' if not cuenta_sugerida }}>{{ '+ Nueva cuenta (otra persona)' if abierta else 'Nueva cuenta' }}</option>
+                    </select>
+                    <div id="caja-nombre" class="mt-2">
+                        <label for="nombre_cuenta" class="sr-only">Nombre de la persona que paga</label>
+                        <input id="nombre_cuenta" name="nombre_cuenta" form="form-pedidos" maxlength="{{ largo_nombre }}" autocomplete="off" placeholder="{{ 'Nombre de quien paga (ej: Ana)' if abierta else 'Tu nombre (opcional, ej: Ana)' }}" class="campo campo-oscuro !py-2.5 text-sm">
+                    </div>
+                    <p class="text-xs text-selva-200 mt-1.5">Cada persona de la mesa puede tener su propia cuenta y pagarla por separado.</p>
+                </div>
                 <div class="px-5 py-4 border-t border-white/10 space-y-1.5 text-sm">
-                    {% if abierta %}<div class="flex justify-between"><span>Cuenta abierta</span><span>S/ {{ "%.2f"|format(pedido_actual.total) }}</span></div>{% endif %}
+                    {% if abierta %}<div class="flex justify-between"><span>{{ 'Cuentas de la mesa' if cuentas|length > 1 else 'Cuenta abierta' }}</span><span>S/ {{ "%.2f"|format(total_mesa) }}</span></div>{% endif %}
                     <div class="flex justify-between"><span>Por enviar</span><span id="subtotal">S/ 0.00</span></div>
-                    <div class="flex items-baseline justify-between pt-2"><span class="font-bold">Total</span><span id="total" class="font-display text-4xl font-semibold leading-none">S/ {{ "%.2f"|format(pedido_actual.total if abierta else 0) }}</span></div>
+                    <div class="flex items-baseline justify-between pt-2"><span class="font-bold">Total</span><span id="total" class="font-display text-4xl font-semibold leading-none">S/ {{ "%.2f"|format(total_mesa) }}</span></div>
                     <button type="submit" form="form-pedidos" id="btn-enviar" disabled class="brillo mt-3 w-full rounded-2xl bg-ambar-500 text-selva-950 font-bold py-3.5 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso"><i class="fa-solid fa-fire-burner mr-2" aria-hidden="true"></i>Enviar a cocina</button>
-                    {% if abierta %}
-                    <a href="/admin?mesa={{ mesa_numero }}" class="brillo block mt-2 w-full rounded-2xl bg-esmeralda-700 text-white text-center font-bold text-lg py-3.5 ring-2 ring-ambar-300 hover:bg-esmeralda-500 focus:outline-none focus-visible:ring-4"><i class="fa-solid fa-cash-register mr-2" aria-hidden="true"></i>Cobrar (S/ {{ "%.2f"|format(pedido_actual.total) }})</a>
+                    {% if abierta and rol == 'admin' %}
+                    {% for c in cuentas %}
+                    <a href="{{ url_for('admin_dashboard', pedido=c.id) }}" class="brillo block mt-2 w-full rounded-2xl bg-esmeralda-700 text-white text-center font-bold py-3 ring-2 ring-ambar-300 hover:bg-esmeralda-500 focus:outline-none focus-visible:ring-4"><i class="fa-solid fa-cash-register mr-2" aria-hidden="true"></i>Cobrar a {{ c.etiqueta_cuenta }} (S/ {{ "%.2f"|format(c.total) }})</a>
+                    {% endfor %}
+                    {% elif abierta %}
+                    <p class="mt-2 rounded-2xl border border-dashed border-white/25 px-4 py-3 text-center text-xs text-selva-200"><i class="fa-solid fa-lock mr-1.5" aria-hidden="true"></i>{{ 'El cobro lo hace caja (administrador).' if es_personal else 'Para pagar, pide tu cuenta al mesero o en caja.' }}</p>
                     {% endif %}
                 </div>
             </aside>
@@ -174,7 +201,7 @@
                         <span class="block text-[11px] mt-1 font-semibold">{{ 'Ocupada' if ocupada else 'Libre' }}</span>
                     </div>
                     {% else %}
-                    <a href="/login-mesa?mesa={{ mesa.numero }}" title="Abrir Mesa {{ mesa.numero }}" class="text-center group focus:outline-none">
+                    <a href="{{ url_for('atender_mesa', mesa_id=mesa.id) if es_personal else '/login-mesa?mesa=' ~ mesa.numero }}" title="Abrir Mesa {{ mesa.numero }}" class="text-center group focus:outline-none">
                         <span class="block rounded-xl border-2 font-bold text-lg py-2 transition group-hover:-translate-y-0.5 group-hover:brightness-125 group-focus-visible:ring-2 group-focus-visible:ring-hueso {{ clases }}">{{ "%02d"|format(mesa.numero) }}</span>
                         <span class="block text-[11px] mt-1 text-selva-200">{{ 'Ocupada' if ocupada else 'Libre' }}</span>
                     </a>
@@ -188,12 +215,12 @@
 
 <a href="#cuenta" class="lg:hidden fixed z-20 bottom-4 inset-x-4 flex items-center justify-between rounded-full bg-selva-800 border border-ambar-500/60 text-hueso px-6 py-4 shadow-alta">
     <span class="font-bold"><i class="fa-solid fa-receipt mr-2 text-ambar-300" aria-hidden="true"></i>Ver cuenta <span id="barra-cantidad" class="ml-1 inline-block min-w-6 rounded-full bg-ambar-500 text-selva-950 text-sm px-2 py-0.5 text-center">0</span></span>
-    <span id="barra-total" class="font-display text-2xl">S/ {{ "%.2f"|format(pedido_actual.total if abierta else 0) }}</span>
+    <span id="barra-total" class="font-display text-2xl">S/ {{ "%.2f"|format(total_mesa) }}</span>
 </a>
 
 <script>
     const CLAVE_BORRADOR = 'selva.pedido.mesa{{ mesa_numero }}';
-    const TOTAL_ABIERTO = {{ (pedido_actual.total if abierta else 0)|tojson }};
+    const TOTAL_ABIERTO = {{ total_mesa|tojson }};
     const MAX_CANTIDAD = 200;
     const platos = {};
     document.querySelectorAll('.plato').forEach((card) => {
@@ -316,6 +343,15 @@
     $('form-pedidos').addEventListener('submit', () => {
         try { localStorage.removeItem(CLAVE_BORRADOR); } catch (e) { /* sin borrador */ }
     });
+
+    const selectorCuenta = $("cuenta-destino");
+    function mostrarNombre() {
+        const nueva = selectorCuenta.value === 'nueva';
+        $('caja-nombre').classList.toggle('hidden', !nueva);
+        $('nombre_cuenta').required = nueva && {{ abierta|tojson }};
+    }
+    selectorCuenta.addEventListener('change', () => { mostrarNombre(); if (selectorCuenta.value === 'nueva') $('nombre_cuenta').focus(); });
+    mostrarNombre();
 
     filtrar('todas');
     cargarBorrador();

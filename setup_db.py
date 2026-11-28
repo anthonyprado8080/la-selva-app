@@ -1,4 +1,4 @@
-from app import app, db, Mesa, Plato
+from app import app, db, Mesa, Mesero, Plato
 from ruleta import PremioRuleta, PREMIOS_INICIALES
 from werkzeug.security import generate_password_hash
 
@@ -12,6 +12,9 @@ with app.app_context():
         password_mesa = generate_password_hash(f"selva{i}")
         nueva_mesa = Mesa(numero=i, password_hash=password_mesa)
         db.session.add(nueva_mesa)
+
+    print("Creando mesero de ejemplo (clave: mesero1)...")
+    db.session.add(Mesero(nombre="Luis", password_hash=generate_password_hash("mesero1")))
 
     print("Creando menú con imágenes...")
     platos_iniciales = [

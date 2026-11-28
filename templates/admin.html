@@ -39,10 +39,12 @@
             <button type="button" role="tab" id="tab-dashboard" data-tab="dashboard" aria-controls="panel-dashboard" aria-selected="true" class="pestana rounded-full px-4 py-2 text-sm font-semibold transition"><i class="fa-solid fa-chart-simple mr-2" aria-hidden="true"></i>Dashboard</button>
             <button type="button" role="tab" id="tab-mesas" data-tab="mesas" aria-controls="panel-mesas" aria-selected="false" class="pestana rounded-full px-4 py-2 text-sm font-semibold transition"><i class="fa-solid fa-chair mr-2" aria-hidden="true"></i>Mesas</button>
             <button type="button" role="tab" id="tab-menu" data-tab="menu" aria-controls="panel-menu" aria-selected="false" class="pestana rounded-full px-4 py-2 text-sm font-semibold transition"><i class="fa-solid fa-book-open mr-2" aria-hidden="true"></i>Gestión de Menú</button>
+            <button type="button" role="tab" id="tab-meseros" data-tab="meseros" aria-controls="panel-meseros" aria-selected="false" class="pestana rounded-full px-4 py-2 text-sm font-semibold transition"><i class="fa-solid fa-user-tie mr-2" aria-hidden="true"></i>Meseros</button>
         </div>
         <div class="ml-auto flex flex-wrap gap-2">
             <a href="{{ url_for('ruleta.admin_premios') }}" class="rounded-full bg-ambar-500 text-selva-950 px-4 py-2 text-sm font-bold hover:bg-ambar-300 transition"><i class="fa-solid fa-dharmachakra mr-2" aria-hidden="true"></i>Ruleta</a>
-            <a href="/carta" class="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition"><i class="fa-solid fa-utensils mr-2" aria-hidden="true"></i>Ver carta</a>
+            <a href="{{ url_for('panel_mesero') }}" class="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition"><i class="fa-solid fa-table-list mr-2" aria-hidden="true"></i>Panel del mesero</a>
+            <a href="{{ url_for('home') }}" class="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition"><i class="fa-solid fa-house mr-2" aria-hidden="true"></i>Inicio</a>
             <a href="/admin/logout" class="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition"><i class="fa-solid fa-right-from-bracket mr-2" aria-hidden="true"></i>Cerrar Sesión</a>
         </div>
     </div>
@@ -79,18 +81,19 @@
             <div class="bg-papel rounded-3xl p-6 shadow-suave border-2 border-esmeralda-500/40">
                 <h2 class="font-display text-3xl font-semibold"><i class="fa-solid fa-cash-register text-xl text-esmeralda-700 mr-2" aria-hidden="true"></i>Cobro Rápido</h2>
                 <form id="form_cobro_rapido" method="POST" action="" class="mt-4">
-                    <label for="mesa_select" class="block text-sm font-semibold mb-2">Mesa que terminó de comer</label>
+                    <label for="mesa_select" class="block text-sm font-semibold mb-2">Cuenta que va a pagar</label>
                     <select id="mesa_select" onchange="actualizarTotalRápido()" required class="campo font-semibold">
-                        <option value="" disabled selected>Elige una mesa</option>
-                        {% for mesa in mesas %}
-                            {% set p = mesa.pedidos | selectattr("estado", "equalto", "Pendiente") | first %}
-                            {% if p %}
-                                <option value="{{ p.id }}" data-total="{{ p.total }}" data-mesa="{{ mesa.numero }}">Mesa {{ mesa.numero }} (S/ {{ "%.2f"|format(p.total) }})</option>
-                            {% endif %}
-                        {% endfor %}
+                        <option value="" disabled selected>Elige una mesa y cuenta</option>
+                        {% for mesa in mesas %}{% if cuentas[mesa.id] %}
+                        <optgroup label="Mesa {{ '%02d'|format(mesa.numero) }}">
+                            {% for p in cuentas[mesa.id] %}
+                            <option value="{{ p.id }}" data-total="{{ p.total }}" data-mesa="{{ mesa.numero }}">Mesa {{ mesa.numero }} · {{ p.etiqueta_cuenta }} (S/ {{ "%.2f"|format(p.total) }})</option>
+                            {% endfor %}
+                        </optgroup>
+                        {% endif %}{% endfor %}
                     </select>
 
-                    <p id="cobro_vacio" class="mt-12 text-center text-selva-700"><i class="fa-solid fa-receipt block text-4xl text-ambar-500 mb-4" aria-hidden="true"></i>{{ 'Elige una mesa para ver el total y cobrar.' if por_cobrar.cuentas else 'No hay cuentas abiertas por cobrar.' }}</p>
+                    <p id="cobro_vacio" class="mt-12 text-center text-selva-700"><i class="fa-solid fa-receipt block text-4xl text-ambar-500 mb-4" aria-hidden="true"></i>{{ 'Elige una cuenta para ver el total y cobrar. Si la mesa paga por separado, cada persona aparece con su nombre.' if por_cobrar.cuentas else 'No hay cuentas abiertas por cobrar.' }}</p>
                     <div id="info_cobro" class="hidden mt-5 space-y-4">
                         <div class="flex items-baseline justify-between rounded-2xl border border-dashed border-esmeralda-500 bg-white px-5 py-4">
                             <span class="font-semibold">Total a cobrar</span>
@@ -156,7 +159,7 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-sm whitespace-nowrap">
                     <thead class="text-left text-selva-700 border-y border-tinta/10"><tr>
-                        <th scope="col" class="font-semibold px-6 py-3">Ticket</th><th scope="col" class="font-semibold px-4 py-3">Hora</th><th scope="col" class="font-semibold px-4 py-3">Mesa</th><th scope="col" class="font-semibold px-4 py-3">Pago</th><th scope="col" class="font-semibold px-4 py-3 text-right">Vuelto</th><th scope="col" class="font-semibold px-4 py-3 text-right">Total</th><th scope="col" class="px-6 py-3"><span class="sr-only">Boleta</span></th>
+                        <th scope="col" class="font-semibold px-6 py-3">Ticket</th><th scope="col" class="font-semibold px-4 py-3">Hora</th><th scope="col" class="font-semibold px-4 py-3">Mesa</th><th scope="col" class="font-semibold px-4 py-3">Cuenta</th><th scope="col" class="font-semibold px-4 py-3">Pago</th><th scope="col" class="font-semibold px-4 py-3 text-right">Vuelto</th><th scope="col" class="font-semibold px-4 py-3 text-right">Total</th><th scope="col" class="px-6 py-3"><span class="sr-only">Boleta</span></th>
                     </tr></thead>
                     <tbody class="divide-y divide-tinta/10">
                         {% for p in pagos %}
@@ -164,6 +167,7 @@
                             <td class="px-6 py-3 font-semibold">{{ "%06d"|format(p.id) }}</td>
                             <td class="px-4 py-3">{{ p.fecha_hora.strftime('%d/%m %I:%M %p') }}</td>
                             <td class="px-4 py-3">Mesa {{ p.mesa_asignada.numero }}</td>
+                            <td class="px-4 py-3">{{ p.etiqueta_cuenta }}{% if p.mesero %} <span class="text-xs text-selva-700">· {{ p.mesero.nombre }}</span>{% endif %}</td>
                             <td class="px-4 py-3">
                                 {% for nombre, icono, fondo, texto in metodos if nombre == p.metodo_pago %}
                                 <span class="inline-flex items-center gap-1.5 rounded-full {{ fondo }} {{ texto }} text-xs font-bold px-2.5 py-1"><i class="fa-solid {{ icono }}" aria-hidden="true"></i>{{ nombre }}</span>
@@ -196,30 +200,37 @@
 
         <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3 items-start">
             {% for mesa in mesas %}
-            {% set pedido_pendiente = mesa.pedidos | selectattr("estado", "equalto", "Pendiente") | first %}
-            <article class="bg-papel rounded-3xl p-5 shadow-suave border-t-4 {{ 'border-ambar-500' if pedido_pendiente else 'border-esmeralda-500' }}">
+            {% set abiertas = cuentas[mesa.id] %}
+            <article class="bg-papel rounded-3xl p-5 shadow-suave border-t-4 {{ 'border-ambar-500' if abiertas else 'border-esmeralda-500' }}">
                 <div class="flex items-center justify-between gap-3">
                     <h3 class="font-display text-3xl font-semibold">Mesa {{ "%02d"|format(mesa.numero) }}</h3>
-                    <span class="rounded-full text-xs font-bold px-3 py-1 {{ 'bg-ambar-500/20 text-ambar-800' if pedido_pendiente else 'bg-esmeralda-500/15 text-esmeralda-700' }}">{{ 'Ocupada' if pedido_pendiente else 'Libre' }}</span>
+                    <span class="rounded-full text-xs font-bold px-3 py-1 {{ 'bg-ambar-500/20 text-ambar-800' if abiertas else 'bg-esmeralda-500/15 text-esmeralda-700' }}">{{ 'Ocupada' if abiertas else 'Libre' }}{% if abiertas|length > 1 %} · {{ abiertas|length }} cuentas{% endif %}</span>
                 </div>
-                {% if pedido_pendiente %}
-                <ul class="mt-3 divide-y divide-tinta/10">
-                    {% for detalle in pedido_pendiente.detalles %}
-                    <li class="py-2.5 flex items-center gap-2 text-sm">
-                        <div class="flex-1 min-w-0">
-                            <p class="font-semibold"><span class="text-ambar-700">{{ detalle.cantidad }}×</span> {{ detalle.plato.nombre if detalle.plato else 'Producto eliminado' }}</p>
-                            <p class="text-xs text-selva-700">{{ detalle.hora_pedido.strftime('%I:%M %p') }}</p>
-                        </div>
-                        <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST"><input type="hidden" name="accion" value="restar"><button type="submit" class="boton-mini bg-ambar-500 text-selva-950" title="Quitar 1" aria-label="Quitar uno"><i class="fa-solid fa-minus" aria-hidden="true"></i></button></form>
-                        <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST"><input type="hidden" name="accion" value="sumar"><button type="submit" class="boton-mini bg-esmeralda-700 text-white" title="Añadir 1" aria-label="Añadir uno"><i class="fa-solid fa-plus" aria-hidden="true"></i></button></form>
-                        <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST" data-confirmar="El producto se quitará de la cuenta de la Mesa {{ mesa.numero }}." data-titulo="¿Eliminar este producto?" data-accion="Eliminar"><input type="hidden" name="accion" value="eliminar"><button type="submit" class="boton-mini bg-alerta text-white" title="Eliminar todo" aria-label="Eliminar todo"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
-                    </li>
-                    {% endfor %}
-                </ul>
-                <p class="flex items-baseline justify-between pt-3 border-t border-tinta/10 font-semibold">Por pagar <span class="font-display text-3xl">S/ {{ "%.2f"|format(pedido_pendiente.total) }}</span></p>
+                {% for cuenta in abiertas %}
+                <div class="mt-3 rounded-2xl border border-tinta/10 bg-white px-4 pt-3">
+                    <p class="flex items-center gap-2 font-bold"><i class="fa-solid fa-user text-ambar-700 text-sm" aria-hidden="true"></i><span class="flex-1 truncate">{{ cuenta.etiqueta_cuenta }}</span>{% if cuenta.mesero %}<span class="text-xs font-semibold text-selva-700">{{ cuenta.mesero.nombre }}</span>{% endif %}</p>
+                    <ul class="mt-1 divide-y divide-tinta/10">
+                        {% for detalle in cuenta.detalles %}
+                        <li class="py-2.5 flex items-center gap-2 text-sm">
+                            <div class="flex-1 min-w-0">
+                                <p class="font-semibold"><span class="text-ambar-700">{{ detalle.cantidad }}×</span> {{ detalle.plato.nombre if detalle.plato else 'Producto eliminado' }}</p>
+                                <p class="text-xs text-selva-700">{{ detalle.hora_pedido.strftime('%I:%M %p') }}</p>
+                            </div>
+                            <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST"><input type="hidden" name="volver" value="admin"><input type="hidden" name="accion" value="restar"><button type="submit" class="boton-mini bg-ambar-500 text-selva-950" title="Quitar 1" aria-label="Quitar uno"><i class="fa-solid fa-minus" aria-hidden="true"></i></button></form>
+                            <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST"><input type="hidden" name="volver" value="admin"><input type="hidden" name="accion" value="sumar"><button type="submit" class="boton-mini bg-esmeralda-700 text-white" title="Añadir 1" aria-label="Añadir uno"><i class="fa-solid fa-plus" aria-hidden="true"></i></button></form>
+                            <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST" data-confirmar="El producto se quitará de la cuenta de {{ cuenta.etiqueta_cuenta }} (Mesa {{ mesa.numero }})." data-titulo="¿Eliminar este producto?" data-accion="Eliminar"><input type="hidden" name="volver" value="admin"><input type="hidden" name="accion" value="eliminar"><button type="submit" class="boton-mini bg-alerta text-white" title="Eliminar todo" aria-label="Eliminar todo"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <div class="flex flex-wrap items-center gap-2 py-3 border-t border-tinta/10">
+                        <a href="{{ url_for('separar_cuenta', pedido_id=cuenta.id, volver='admin') }}" class="inline-flex items-center gap-1.5 rounded-xl bg-selva-800 text-hueso text-xs font-bold px-3 py-2 hover:bg-selva-700 transition"><i class="fa-solid fa-code-branch" aria-hidden="true"></i>Separar</a>
+                        <a href="{{ url_for('admin_dashboard', pedido=cuenta.id) }}" data-cobrar="{{ cuenta.id }}" class="inline-flex items-center gap-1.5 rounded-xl bg-esmeralda-700 text-white text-xs font-bold px-3 py-2 hover:bg-esmeralda-500 transition"><i class="fa-solid fa-cash-register" aria-hidden="true"></i>Cobrar</a>
+                        <span class="ml-auto font-display text-2xl font-semibold">S/ {{ "%.2f"|format(cuenta.total) }}</span>
+                    </div>
+                </div>
                 {% else %}
                 <p class="mt-3 text-sm text-selva-700">Sin pedidos abiertos.</p>
-                {% endif %}
+                {% endfor %}
                 <form action="/admin/mesa/cambiar-clave/{{ mesa.id }}" method="POST" class="mt-4 flex gap-2">
                     <label class="sr-only" for="clave-{{ mesa.id }}">Nueva clave de la Mesa {{ mesa.numero }}</label>
                     <input id="clave-{{ mesa.id }}" type="text" name="nueva_clave" placeholder="Nueva clave" required autocomplete="off" class="campo !py-2 text-sm">
@@ -277,13 +288,46 @@
                     </form>
                     <button type="button" class="w-9 h-9 rounded-xl hover:bg-selva-100 transition" title="Editar" aria-label="Editar {{ plato.nombre }}" data-editar="{{ plato.id }}" data-nombre="{{ plato.nombre }}" data-descripcion="{{ plato.descripcion or '' }}" data-precio="{{ plato.precio }}" data-categoria="{{ plato.categoria }}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
                     <form action="/admin/plato/toggle/{{ plato.id }}" method="POST"><button type="submit" class="w-9 h-9 rounded-xl text-ambar-700 hover:bg-ambar-500/15 transition" title="{{ 'Pausar' if plato.disponible else 'Activar' }}" aria-label="{{ 'Pausar' if plato.disponible else 'Activar' }} {{ plato.nombre }}"><i class="fa-solid {{ 'fa-pause' if plato.disponible else 'fa-play' }}" aria-hidden="true"></i></button></form>
-                    <form action="/admin/plato/eliminar/{{ plato.id }}" method="POST" data-confirmar="{{ plato.nombre }} se quitará de la carta de forma permanente." data-titulo="¿Borrar este producto?" data-accion="Borrar"><button type="submit" class="w-9 h-9 rounded-xl text-alerta hover:bg-alerta/10 transition" title="Borrar" aria-label="Borrar {{ plato.nombre }}"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button></form>
+                    <form action="/admin/plato/eliminar/{{ plato.id }}" method="POST" data-confirmar="{{ plato.nombre }} se quitará de la carta. Si ya tiene ventas, solo se ocultará para conservar el historial." data-titulo="¿Borrar este producto?" data-accion="Borrar"><button type="submit" class="w-9 h-9 rounded-xl text-alerta hover:bg-alerta/10 transition" title="Borrar" aria-label="Borrar {{ plato.nombre }}"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button></form>
                 </div>
             </li>
             {% else %}
             <li class="px-5 py-12 text-center text-selva-700">La carta está vacía.</li>
             {% endfor %}
         </ul>
+    </section>
+
+    <!-- MESEROS -->
+    <section id="panel-meseros" role="tabpanel" aria-labelledby="tab-meseros" class="hidden space-y-5">
+        <div class="bg-papel rounded-3xl p-6 shadow-suave">
+            <h2 class="font-display text-3xl font-semibold">Registrar mesero</h2>
+            <p class="text-sm text-selva-700 mt-1">El mesero ingresa desde el inicio con su nombre y esta clave. Puede tomar pedidos y separar cuentas, pero no cobra ni entra a Administración.</p>
+            <form action="{{ url_for('agregar_mesero') }}" method="POST" class="mt-4 flex flex-wrap items-end gap-3">
+                <div class="flex-1 min-w-[12rem]"><label for="mesero-nombre" class="block text-sm font-semibold mb-1">Nombre</label><input id="mesero-nombre" name="nombre" required maxlength="60" autocomplete="off" class="campo"></div>
+                <div class="flex-1 min-w-[12rem]"><label for="mesero-clave" class="block text-sm font-semibold mb-1">Clave (mínimo 4 caracteres)</label><input id="mesero-clave" type="text" name="password" required minlength="4" autocomplete="off" class="campo"></div>
+                <button type="submit" class="brillo rounded-2xl bg-selva-800 text-hueso font-bold px-6 py-3.5 hover:bg-selva-700"><i class="fa-solid fa-user-plus mr-2" aria-hidden="true"></i>Registrar</button>
+            </form>
+        </div>
+        <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3 items-start">
+            {% for m in meseros %}
+            <article class="bg-papel rounded-3xl p-5 shadow-suave border-t-4 {{ 'border-esmeralda-500' if m.activo else 'border-tinta/20 opacity-75' }}">
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="font-display text-3xl font-semibold truncate">{{ m.nombre }}</h3>
+                    <span class="rounded-full text-xs font-bold px-3 py-1 {{ 'bg-esmeralda-500/15 text-esmeralda-700' if m.activo else 'bg-tinta/10 text-selva-700' }}">{{ 'Activo' if m.activo else 'Sin acceso' }}</span>
+                </div>
+                <form action="{{ url_for('cambiar_clave_mesero', id=m.id) }}" method="POST" class="mt-4 flex gap-2">
+                    <label class="sr-only" for="clave-mesero-{{ m.id }}">Nueva clave de {{ m.nombre }}</label>
+                    <input id="clave-mesero-{{ m.id }}" type="text" name="nueva_clave" placeholder="Nueva clave" required minlength="4" autocomplete="off" class="campo !py-2 text-sm">
+                    <button type="submit" class="shrink-0 rounded-xl border border-tinta/20 text-sm font-semibold px-3 hover:bg-selva-100 transition">Cambiar</button>
+                </form>
+                <form action="{{ url_for('toggle_mesero', id=m.id) }}" method="POST" class="mt-3">
+                    <button type="submit" class="w-full rounded-xl text-sm font-semibold py-2 transition {{ 'border border-alerta/40 text-alerta hover:bg-alerta/10' if m.activo else 'bg-esmeralda-700 text-white hover:bg-esmeralda-500' }}"><i class="fa-solid {{ 'fa-user-lock' if m.activo else 'fa-user-check' }} mr-2" aria-hidden="true"></i>{{ 'Quitar acceso' if m.activo else 'Devolver acceso' }}</button>
+                </form>
+            </article>
+            {% else %}
+            <p class="text-selva-700">Todavía no hay meseros registrados.</p>
+            {% endfor %}
+        </div>
     </section>
 </main>
 
@@ -386,10 +430,13 @@
         }
     });
 
-    // La carta enlaza aquí con ?mesa=N para dejar lista esa cuenta
-    const mesaPedida = new URLSearchParams(location.search).get('mesa');
-    if (mesaPedida) {
-        const opcion = document.querySelector(`#mesa_select option[data-mesa="${CSS.escape(mesaPedida)}"]`);
+    // La carta y la pestaña Mesas enlazan aquí con ?pedido=ID para dejar lista esa cuenta
+    const params = new URLSearchParams(location.search);
+    const pedidoPedido = params.get('pedido'), mesaPedida = params.get('mesa');
+    if (pedidoPedido || mesaPedida) {
+        const opcion = pedidoPedido
+            ? document.querySelector(`#mesa_select option[value="${CSS.escape(pedidoPedido)}"]`)
+            : document.querySelector(`#mesa_select option[data-mesa="${CSS.escape(mesaPedida)}"]`);
         if (opcion) {
             document.getElementById('mesa_select').value = opcion.value;
             actualizarTotalRápido();

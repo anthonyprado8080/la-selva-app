@@ -56,6 +56,8 @@
                 <div class="t-fila"><span>TICKET #</span><span>{{ "%06d"|format(pedido.id) }}</span></div>
                 <div class="t-fila"><span>FECHA</span><span>{{ pedido.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</span></div>
                 <div class="t-fila"><span>MESA</span><span>{{ pedido.mesa_asignada.numero }}</span></div>
+                {% if pedido.nombre_cuenta %}<div class="t-fila"><span>CLIENTE</span><span>{{ pedido.nombre_cuenta }}</span></div>{% endif %}
+                {% if pedido.mesero %}<div class="t-fila"><span>ATENDIÓ</span><span>{{ pedido.mesero.nombre }}</span></div>{% endif %}
                 <div class="t-fila"><span>PAGO</span><span>{{ pedido.metodo_pago }}</span></div>
                 <hr class="t-regla">
                 <p class="t-negrita">CONSUMO</p>

@@ -8,6 +8,10 @@
     <style>
         .aparece { animation: aparece 1.4s ease-out backwards; }
         @keyframes aparece { from { opacity: 0; filter: blur(8px); } }
+        .acceso { transition: transform .3s, border-color .3s, box-shadow .3s; }
+        .acceso:hover { transform: translateY(-4px); box-shadow: 0 28px 50px -26px rgba(0,0,0,.85); }
+        .acceso:hover .icono-rol { transform: scale(1.08) rotate(-4deg); }
+        .icono-rol { transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
     </style>
 </head>
 <body class="selva-bg min-h-screen text-hueso font-sans antialiased overflow-x-hidden">
@@ -21,24 +25,69 @@
     {{ hoja('w-80 h-[38rem] -right-20 -top-28 text-ambar-500 opacity-30', 168, 0.15) }}
     {{ hoja('w-48 h-96 right-48 -top-40 opacity-25', 196, 0.45) }}
 
-    <main class="relative z-10 min-h-screen max-w-5xl mx-auto px-5 py-12 flex flex-col items-center justify-center text-center">
-        <div class="entrada">{% with logo_class='w-24 h-24 mx-auto' %}{% include '_logo.html' %}{% endwith %}</div>
-        <p class="entrada mt-6 text-ambar-300 text-xs sm:text-sm font-semibold tracking-[.4em] uppercase" style="animation-delay:.1s">Recreo Turístico</p>
-        <h1 class="entrada font-display font-medium text-6xl sm:text-8xl lg:text-9xl leading-[.92] tracking-tight mt-4" style="animation-delay:.2s">La Selva <em class="text-ambar-300">del Prado</em></h1>
-        <p class="entrada mt-6 text-lg text-selva-200 max-w-xl" style="animation-delay:.3s">Los mejores sabores amazónicos, directo a tu mesa.</p>
+    {% set accesos = [
+        ('cliente', '1', 'Cliente', 'Comensal en una mesa', 'fa-utensils', 'bg-esmeralda-700', 'border-esmeralda-300/50', url_for('login_mesa'), 'Abrir mi mesa', 'Necesitas la clave de tu mesa.'),
+        ('mesero', '2', 'Mesero', 'Atención en salón', 'fa-clipboard-list', 'bg-selva-600', 'border-selva-200/50', url_for('login_mesero'), 'Ingresar como mesero', 'Con tu nombre y la clave que te dio el administrador.'),
+        ('admin', '3', 'Administrador', 'Caja y gestión', 'fa-lock', 'bg-ambar-700', 'border-ambar-300/60', url_for('admin_login'), 'Ingresar como administrador', 'Con la clave maestra.'),
+    ] %}
 
-        <div class="entrada grid sm:grid-cols-2 gap-4 w-full max-w-2xl mt-10 text-left" style="animation-delay:.4s">
-            <a href="/login-mesa" class="glass group rounded-3xl p-5 flex items-center gap-4 transition hover:-translate-y-1 hover:border-esmeralda-300/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ambar-300">
-                <span class="w-12 h-12 shrink-0 rounded-2xl bg-esmeralda-700 grid place-items-center transition group-hover:scale-110"><i class="fa-solid fa-utensils" aria-hidden="true"></i></span>
-                <span><span class="block font-bold">Atención en mesa</span><span class="block text-sm text-selva-200">Abre tu mesa y mira la carta</span></span>
-            </a>
-            <a href="/admin-login" class="glass group rounded-3xl p-5 flex items-center gap-4 transition hover:-translate-y-1 hover:border-ambar-300/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ambar-300">
-                <span class="w-12 h-12 shrink-0 rounded-2xl bg-ambar-700 grid place-items-center transition group-hover:scale-110"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
-                <span><span class="block font-bold">Caja y administración</span><span class="block text-sm text-selva-200">Cobros, ventas y carta</span></span>
-            </a>
+    <main class="relative z-10 min-h-screen max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 flex flex-col">
+        <header class="text-center">
+            <div class="entrada">{% with logo_class='w-20 h-20 mx-auto' %}{% include '_logo.html' %}{% endwith %}</div>
+            <p class="entrada mt-5 text-ambar-300 text-xs sm:text-sm font-semibold tracking-[.4em] uppercase" style="animation-delay:.1s">Recreo Turístico</p>
+            <h1 class="entrada font-display font-medium text-5xl sm:text-7xl lg:text-8xl leading-[.92] tracking-tight mt-3" style="animation-delay:.2s">La Selva <em class="text-ambar-300">del Prado</em></h1>
+            <p class="entrada mt-5 text-lg text-selva-200 max-w-xl mx-auto" style="animation-delay:.3s">Elige cómo vas a ingresar. Cada acceso muestra solo lo que ese rol puede hacer.</p>
+        </header>
+
+        {% if rol %}
+        <div class="entrada mt-8 mx-auto glass rounded-2xl px-5 py-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm" style="animation-delay:.35s">
+            <span><i class="fa-solid fa-circle-user text-ambar-300 mr-2" aria-hidden="true"></i>Sesión activa: <strong>{{ nombre_rol }}{% if rol == 'mesero' and mesero_nombre %} · {{ mesero_nombre }}{% endif %}</strong></span>
+            {% if rol == 'admin' %}<a href="{{ url_for('admin_dashboard') }}" class="font-bold text-ambar-300 hover:underline">Ir a Administración</a>
+            {% elif rol == 'mesero' %}<a href="{{ url_for('panel_mesero') }}" class="font-bold text-ambar-300 hover:underline">Ir a mi panel</a>
+            {% else %}<a href="{{ url_for('ver_carta') }}" class="font-bold text-ambar-300 hover:underline">Volver a la carta</a>{% endif %}
         </div>
+        {% endif %}
 
-        <footer class="entrada mt-12 text-sm text-selva-200/80" style="animation-delay:.7s">
+        <section aria-label="Accesos" class="grid gap-5 lg:grid-cols-3 mt-10">
+            {% for clave, numero, titulo, subtitulo, icono, fondo, borde, destino, boton, requisito in accesos %}
+            {% set p = permisos[clave] %}
+            <article class="acceso entrada glass rounded-[1.75rem] p-6 flex flex-col border {{ borde }}" style="animation-delay: {{ 0.4 + loop.index0 * 0.1 }}s" aria-labelledby="acceso-{{ clave }}">
+                <div class="flex items-center gap-4">
+                    <span class="icono-rol relative w-14 h-14 shrink-0 rounded-2xl {{ fondo }} grid place-items-center text-xl"><i class="fa-solid {{ icono }}" aria-hidden="true"></i>
+                        <span class="absolute -top-2 -left-2 w-7 h-7 rounded-full bg-hueso text-selva-950 text-sm font-extrabold grid place-items-center">{{ numero }}</span>
+                    </span>
+                    <div>
+                        <h2 id="acceso-{{ clave }}" class="font-display text-3xl font-semibold leading-none">{{ titulo }}</h2>
+                        <p class="text-sm text-selva-200 mt-1">{{ subtitulo }}</p>
+                    </div>
+                </div>
+
+                <div class="mt-5 space-y-4 text-sm flex-1">
+                    <div>
+                        <p class="text-[11px] font-bold tracking-[.18em] uppercase text-esmeralda-300">Puede</p>
+                        <ul class="mt-2 space-y-1.5">
+                            {% for item in p.puede %}<li class="flex gap-2"><i class="fa-solid fa-check text-esmeralda-300 mt-0.5" aria-hidden="true"></i><span>{{ item }}</span></li>{% endfor %}
+                        </ul>
+                    </div>
+                    {% if p.no_puede %}
+                    <div>
+                        <p class="text-[11px] font-bold tracking-[.18em] uppercase text-[#f0a597]">No puede</p>
+                        <ul class="mt-2 space-y-1.5 text-selva-200">
+                            {% for item in p.no_puede %}<li class="flex gap-2"><i class="fa-solid fa-lock text-[#f0a597] mt-0.5" aria-hidden="true"></i><span>{{ item }}</span></li>{% endfor %}
+                        </ul>
+                    </div>
+                    {% else %}
+                    <p class="rounded-xl bg-ambar-500/15 border border-ambar-500/40 px-3 py-2 text-ambar-300"><i class="fa-solid fa-key mr-1.5" aria-hidden="true"></i>Acceso completo al sistema.</p>
+                    {% endif %}
+                </div>
+
+                <a href="{{ destino }}" class="brillo mt-6 block text-center rounded-2xl {{ 'bg-ambar-500 text-selva-950 hover:bg-ambar-300' if clave == 'admin' else 'bg-hueso text-selva-950 hover:bg-white' }} font-bold py-3.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-ambar-300">{{ boton }} <i class="fa-solid fa-arrow-right ml-1.5" aria-hidden="true"></i></a>
+                <p class="mt-2 text-center text-xs text-selva-200/80">{{ requisito }}</p>
+            </article>
+            {% endfor %}
+        </section>
+
+        <footer class="entrada mt-auto pt-12 text-center text-sm text-selva-200/80" style="animation-delay:.8s">
             RUC 10433857009 · Carretera Tingo María-Monzón, Centro Poblado Bella, Tingo María
         </footer>
     </main>

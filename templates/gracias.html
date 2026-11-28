@@ -27,6 +27,9 @@
         <p class="mt-6 text-xs font-semibold tracking-[.3em] uppercase text-ambar-300">Mesa {{ "%02d"|format(mesa_numero) }}</p>
         <h1 class="font-display text-5xl sm:text-6xl leading-none mt-3">¡Pedido <em class="text-ambar-300">en marcha!</em></h1>
         <p class="mt-5 text-selva-200">Tu orden ya está en cocina. En breve te estaremos atendiendo.</p>
+        {% if cuenta_enviada %}
+        <p class="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-2 text-sm"><i class="fa-solid fa-user text-ambar-300" aria-hidden="true"></i>Se sumó a la cuenta de <strong>{{ cuenta_enviada }}</strong></p>
+        {% endif %}
 
         {% if ruleta.disponibles %}
         <div class="mt-7 rounded-2xl border border-ambar-500/60 bg-ambar-500/10 px-5 py-4">
@@ -40,19 +43,25 @@
         <p class="mt-5 text-sm text-selva-200"><i class="fa-solid fa-dharmachakra text-ambar-300 mr-1" aria-hidden="true"></i>Cada plato de comida que pidas te da 1 giro en la Ruleta de la Suerte.</p>
         {% endif %}
 
+        {% set es_personal = rol in ('mesero', 'admin') %}
         <div class="mt-8 grid gap-3">
+            {% if es_personal %}
+            <a href="{{ url_for('panel_mesero') }}" class="brillo rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso"><i class="fa-solid fa-table-list mr-2" aria-hidden="true"></i>Volver al panel del mesero</a>
+            <a href="/carta" class="rounded-2xl border border-white/25 font-semibold py-4 hover:bg-white/10 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-ambar-300"><i class="fa-solid fa-utensils mr-2" aria-hidden="true"></i>Pedir algo más en esta mesa</a>
+            {% else %}
             <a href="/carta" class="brillo rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso"><i class="fa-solid fa-utensils mr-2" aria-hidden="true"></i>Pedir algo más</a>
             <a href="/logout" class="rounded-2xl border border-white/25 font-semibold py-4 hover:bg-white/10 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-ambar-300"><i class="fa-solid fa-right-from-bracket mr-2" aria-hidden="true"></i>Cerrar sesión de la mesa</a>
+            {% endif %}
         </div>
 
         {% if not ruleta.disponibles %}{# con giros pendientes no se redirige: el cliente decide cuándo girar #}
         <div class="mt-7 h-1 rounded-full bg-white/10 overflow-hidden" aria-hidden="true"><div class="cuenta-atras h-full bg-esmeralda-500"></div></div>
-        <p class="mt-2 text-xs text-selva-200/80">Volverás a la carta en unos segundos.</p>
+        <p class="mt-2 text-xs text-selva-200/80">Volverás {{ 'a tu panel' if es_personal else 'a la carta' }} en unos segundos.</p>
         {% endif %}
     </main>
     {% if not ruleta.disponibles %}
     <script>
-        setTimeout(() => { location.href = '/carta'; }, 10000);
+        setTimeout(() => { location.href = {{ (url_for('panel_mesero') if es_personal else '/carta')|tojson }}; }, 10000);
     </script>
     {% endif %}
 </body>

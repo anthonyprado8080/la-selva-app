@@ -18,6 +18,7 @@
         <span class="candado inline-grid place-items-center w-16 h-16 rounded-2xl bg-white/10 text-ambar-300 text-2xl"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
         <p class="mt-5 text-xs font-semibold tracking-[.3em] uppercase text-ambar-300">Administración</p>
         <h1 class="font-display text-5xl mt-2">Panel de Control</h1>
+        <p class="mt-3 text-sm text-selva-200">Solo para el administrador: los meseros y clientes no tienen acceso.</p>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}
@@ -25,7 +26,7 @@
             {% endfor %}
         {% endwith %}
 
-        <form action="{{ url_for('admin_login', mesa=mesa) }}" method="POST" class="mt-6 space-y-5 text-left">
+        <form action="{{ url_for('admin_login', pedido=pedido) }}" method="POST" class="mt-6 space-y-5 text-left">
             <div>
                 <label for="password" class="block text-sm font-semibold mb-2">Clave maestra</label>
                 <input id="password" type="password" name="password" required autofocus autocomplete="current-password" class="campo campo-oscuro">

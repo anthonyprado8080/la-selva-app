@@ -26,6 +26,7 @@ from flask import (Blueprint, flash, jsonify, redirect, render_template,
                    request, session, url_for)
 from sqlalchemy import func, inspect
 
+from acceso import solo_admin
 from extensions import db, obtener_hora_peru
 from models import Pedido
 
@@ -137,25 +138,45 @@ def desvincular_pedido(pedido):
             db.session.delete(ticket)
 
 
-def _pedido_abierto(mesa_id):
-    return Pedido.query.filter_by(mesa_id=mesa_id, estado='Pendiente').first()
+def traspasar_giros(origen, destino, platos_movidos):
+    """Al separar cuentas, los giros viajan con los platos de comida que se mueven.
+
+    Sin esto, mover 2 platos ya «girados» a otra cuenta le daría 2 giros nuevos
+    a esa cuenta: la mesa ganaría giros dos veces por la misma comida. Se
+    mueven primero los tickets ya usados (su premio pertenece a esos platos).
+    No hace commit.
+    """
+    if platos_movidos <= 0:
+        return
+    tickets = (TicketRuleta.query.filter_by(pedido_id=origen.id)
+               .order_by(TicketRuleta.usado.desc(), TicketRuleta.id).limit(platos_movidos).all())
+    for ticket in tickets:
+        ticket.pedido_id = destino.id
 
 
-def _consulta_tickets_libres(mesa_id, pedido):
-    return TicketRuleta.query.filter_by(mesa_id=mesa_id, pedido_id=pedido.id, usado=False)
+def _pedidos_abiertos(mesa_id):
+    """Una mesa puede tener varias cuentas abiertas (una por persona)."""
+    return Pedido.query.filter_by(mesa_id=mesa_id, estado='Pendiente').order_by(Pedido.id).all()
+
+
+def _consulta_tickets_libres(mesa_id, pedidos):
+    ids = [p.id for p in pedidos]
+    return TicketRuleta.query.filter(TicketRuleta.mesa_id == mesa_id, TicketRuleta.pedido_id.in_(ids),
+                                     TicketRuleta.usado.is_(False))
 
 
 def estado_ruleta(mesa_id):
-    """Resumen para las plantillas: giros libres, premios ganados y platos de comida pedidos."""
-    pedido = _pedido_abierto(mesa_id)
-    if pedido is None:
+    """Resumen de la mesa (todas sus cuentas abiertas): giros libres, premios ganados y platos de comida."""
+    pedidos = _pedidos_abiertos(mesa_id)
+    if not pedidos:
         return {'disponibles': 0, 'ganados': [], 'platos': 0}
-    ganados = (TicketRuleta.query.filter_by(pedido_id=pedido.id, usado=True)
+    ganados = (TicketRuleta.query.filter(TicketRuleta.pedido_id.in_([p.id for p in pedidos]),
+                                         TicketRuleta.usado.is_(True))
                .order_by(TicketRuleta.fecha_uso.desc()).all())
     return {
-        'disponibles': _consulta_tickets_libres(mesa_id, pedido).count(),
+        'disponibles': _consulta_tickets_libres(mesa_id, pedidos).count(),
         'ganados': ganados,
-        'platos': platos_de_comida(pedido),
+        'platos': sum(platos_de_comida(p) for p in pedidos),
     }
 
 
@@ -184,13 +205,8 @@ def mesa_requerida(vista):
     return envoltura
 
 
-def admin_requerido(vista):
-    @wraps(vista)
-    def envoltura(*args, **kwargs):
-        if not session.get('admin_logged_in'):
-            return redirect(url_for('admin_login'))
-        return vista(*args, **kwargs)
-    return envoltura
+# Un mesero o un cliente que intenta entrar ve «Acceso restringido» (ver acceso.py)
+admin_requerido = solo_admin
 
 
 # ==========================================
@@ -218,15 +234,15 @@ def api_premios():
 def api_girar():
     """Gasta un ticket, sortea el premio y devuelve el resultado para animarlo."""
     mesa_id = session['mesa_id']
-    pedido = _pedido_abierto(mesa_id)
-    if pedido is None:
+    pedidos = _pedidos_abiertos(mesa_id)
+    if not pedidos:
         return jsonify(error='No tienes una cuenta abierta.'), 409
 
     premios = PremioRuleta.query.filter_by(activo=True).order_by(PremioRuleta.id).all()
     if not premios:
         return jsonify(error='La ruleta no tiene premios activos por ahora.'), 409
 
-    ticket = _consulta_tickets_libres(mesa_id, pedido).order_by(TicketRuleta.id).first()
+    ticket = _consulta_tickets_libres(mesa_id, pedidos).order_by(TicketRuleta.id).first()
     if ticket is None:
         return jsonify(error='Ya no te quedan giros disponibles.'), 409
 
@@ -248,7 +264,7 @@ def api_girar():
         premio=premio.a_dict(),
         codigo=ticket.codigo,
         hora=obtener_hora_peru().strftime('%I:%M %p'),
-        disponibles=_consulta_tickets_libres(mesa_id, pedido).count(),
+        disponibles=_consulta_tickets_libres(mesa_id, pedidos).count(),
     )
 
 

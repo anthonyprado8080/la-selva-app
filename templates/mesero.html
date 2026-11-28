@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel del Mesero - La Selva del Prado</title>
+    {% include '_theme.html' %}
+    <style>
+        .boton-mini { width: 1.9rem; height: 1.9rem; border-radius: 999px; font-size: .7rem; transition: transform .15s, filter .15s; }
+        .boton-mini:hover { transform: scale(1.1); filter: brightness(1.1); }
+        details > summary { list-style: none; cursor: pointer; }
+        details > summary::-webkit-details-marker { display: none; }
+    </style>
+</head>
+<body class="bg-hueso text-tinta font-sans antialiased">
+{% set resumen = namespace(cuentas=0, ocupadas=0, total=0) %}
+{% for mesa in mesas %}{% if cuentas[mesa.id] %}{% set resumen.ocupadas = resumen.ocupadas + 1 %}{% endif %}{% for c in cuentas[mesa.id] %}{% set resumen.cuentas = resumen.cuentas + 1 %}{% set resumen.total = resumen.total + c.total %}{% endfor %}{% endfor %}
+
+<header class="selva-bg text-hueso">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 py-5 flex flex-wrap items-center gap-x-8 gap-y-4">
+        <div class="flex items-center gap-3">
+            {% with logo_class='w-12 h-12 shrink-0' %}{% include '_logo.html' %}{% endwith %}
+            <div>
+                <p class="text-[11px] font-semibold tracking-[.3em] uppercase text-ambar-300">Panel del mesero</p>
+                <p class="font-display text-3xl font-semibold leading-tight">La Selva del Prado</p>
+            </div>
+        </div>
+        <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold"><i class="fa-solid fa-circle-user text-ambar-300" aria-hidden="true"></i>{{ mesero_nombre or 'Administrador' }}</span>
+        <nav aria-label="Accesos" class="ml-auto flex flex-wrap gap-2">
+            <a href="{{ url_for('home') }}" class="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition"><i class="fa-solid fa-house mr-2" aria-hidden="true"></i>Inicio</a>
+            {% if rol == 'admin' %}
+            <a href="{{ url_for('admin_dashboard') }}" class="rounded-full bg-ambar-500 text-selva-950 px-4 py-2 text-sm font-bold hover:bg-ambar-300 transition"><i class="fa-solid fa-lock-open mr-2" aria-hidden="true"></i>Administración</a>
+            {% else %}
+            <span class="rounded-full border border-dashed border-white/30 px-4 py-2 text-sm font-semibold text-selva-200 cursor-not-allowed" title="Solo el administrador puede entrar a Administración" aria-disabled="true"><i class="fa-solid fa-lock mr-2" aria-hidden="true"></i>Administración · solo admin</span>
+            {% endif %}
+            {% if mesero_nombre %}
+            <a href="{{ url_for('logout_mesero') }}" class="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition"><i class="fa-solid fa-right-from-bracket mr-2" aria-hidden="true"></i>Salir</a>
+            {% endif %}
+        </nav>
+    </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-6">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p role="alert" class="rounded-2xl text-white text-sm font-semibold px-4 py-3 {{ 'bg-alerta' if category == 'error' else 'bg-esmeralda-700' }}"><i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-check' }} mr-2" aria-hidden="true"></i>{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="grid gap-4 sm:grid-cols-3">
+        <div class="selva-bg text-hueso rounded-3xl p-5 shadow-alta">
+            <p class="text-sm font-semibold text-ambar-300">Mesas ocupadas</p>
+            <p class="font-display text-5xl font-semibold leading-none mt-2">{{ resumen.ocupadas }} <span class="text-2xl text-selva-200">de {{ mesas|length }}</span></p>
+        </div>
+        <div class="bg-papel rounded-3xl p-5 shadow-suave">
+            <p class="text-sm font-semibold text-selva-700">Cuentas abiertas</p>
+            <p class="font-display text-5xl font-semibold leading-none mt-2">{{ resumen.cuentas }}</p>
+        </div>
+        <div class="bg-papel rounded-3xl p-5 shadow-suave">
+            <p class="text-sm font-semibold text-selva-700">Consumo en salón</p>
+            <p class="font-display text-5xl font-semibold leading-none mt-2">S/ {{ "%.2f"|format(resumen.total) }}</p>
+        </div>
+    </div>
+
+    <details class="bg-papel rounded-3xl shadow-suave px-5 py-4 text-sm">
+        <summary class="font-semibold flex items-center gap-2"><i class="fa-solid fa-id-badge text-ambar-700" aria-hidden="true"></i>Qué puede hacer tu rol <i class="fa-solid fa-chevron-down text-xs ml-auto" aria-hidden="true"></i></summary>
+        <div class="grid gap-4 sm:grid-cols-2 mt-3">
+            <ul class="space-y-1">{% for p in permisos.puede %}<li><i class="fa-solid fa-check text-esmeralda-700 mr-2" aria-hidden="true"></i>{{ p }}</li>{% endfor %}</ul>
+            <ul class="space-y-1 text-selva-700">{% for p in permisos.no_puede %}<li><i class="fa-solid fa-lock text-alerta mr-2" aria-hidden="true"></i>{{ p }}</li>{% endfor %}</ul>
+        </div>
+    </details>
+
+    <section aria-label="Mesas" class="grid gap-5 md:grid-cols-2 xl:grid-cols-3 items-start">
+        {% for mesa in mesas %}
+        {% set abiertas = cuentas[mesa.id] %}
+        <article class="bg-papel rounded-3xl p-5 shadow-suave border-t-4 {{ 'border-ambar-500' if abiertas else 'border-esmeralda-500' }}" aria-labelledby="mesa-{{ mesa.id }}">
+            <div class="flex items-center justify-between gap-3">
+                <h2 id="mesa-{{ mesa.id }}" class="font-display text-3xl font-semibold">Mesa {{ "%02d"|format(mesa.numero) }}</h2>
+                <span class="rounded-full text-xs font-bold px-3 py-1 {{ 'bg-ambar-500/20 text-ambar-800' if abiertas else 'bg-esmeralda-500/15 text-esmeralda-700' }}">{{ 'Ocupada' if abiertas else 'Libre' }}{% if abiertas|length > 1 %} · {{ abiertas|length }} cuentas{% endif %}</span>
+            </div>
+
+            {% for cuenta in abiertas %}
+            <div class="mt-4 rounded-2xl border border-tinta/10 bg-white">
+                <div class="flex items-center gap-2 px-4 pt-3">
+                    <i class="fa-solid fa-user text-ambar-700 text-sm" aria-hidden="true"></i>
+                    <h3 class="font-bold flex-1 min-w-0 truncate">{{ cuenta.etiqueta_cuenta }}</h3>
+                    <span class="font-display text-2xl font-semibold">S/ {{ "%.2f"|format(cuenta.total) }}</span>
+                </div>
+                <ul class="mt-1 px-4 divide-y divide-tinta/10">
+                    {% for detalle in cuenta.detalles %}
+                    <li class="py-2 flex items-center gap-2 text-sm">
+                        <p class="flex-1 min-w-0"><span class="font-semibold text-ambar-700">{{ detalle.cantidad }}×</span> {{ detalle.plato.nombre if detalle.plato else 'Producto eliminado' }}</p>
+                        <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST"><input type="hidden" name="volver" value="mesero"><input type="hidden" name="accion" value="restar"><button type="submit" class="boton-mini bg-ambar-500 text-selva-950" title="Quitar 1" aria-label="Quitar uno de {{ detalle.plato.nombre if detalle.plato else 'este producto' }}"><i class="fa-solid fa-minus" aria-hidden="true"></i></button></form>
+                        <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST"><input type="hidden" name="volver" value="mesero"><input type="hidden" name="accion" value="sumar"><button type="submit" class="boton-mini bg-esmeralda-700 text-white" title="Añadir 1" aria-label="Añadir uno de {{ detalle.plato.nombre if detalle.plato else 'este producto' }}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button></form>
+                        <form action="/admin/pedido/editar-detalle/{{ detalle.id }}" method="POST" onsubmit='return confirm({{ ("¿Quitar este producto de la cuenta de " ~ cuenta.etiqueta_cuenta ~ "?")|tojson }})'><input type="hidden" name="volver" value="mesero"><input type="hidden" name="accion" value="eliminar"><button type="submit" class="boton-mini bg-alerta text-white" title="Eliminar" aria-label="Eliminar de la cuenta"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+                    </li>
+                    {% endfor %}
+                </ul>
+                <div class="flex flex-wrap gap-2 px-4 py-3 border-t border-tinta/10 mt-1">
+                    <a href="{{ url_for('separar_cuenta', pedido_id=cuenta.id, volver='mesero') }}" class="inline-flex items-center gap-1.5 rounded-xl bg-selva-800 text-hueso text-xs font-bold px-3 py-2 hover:bg-selva-700 transition"><i class="fa-solid fa-code-branch" aria-hidden="true"></i>Separar cuenta</a>
+                    <details class="relative">
+                        <summary class="inline-flex items-center gap-1.5 rounded-xl border border-tinta/20 text-xs font-semibold px-3 py-2 hover:bg-selva-100 transition"><i class="fa-solid fa-pen" aria-hidden="true"></i>Nombre</summary>
+                        <form action="{{ url_for('renombrar_cuenta', pedido_id=cuenta.id) }}" method="POST" class="absolute z-10 left-0 mt-2 w-64 rounded-2xl bg-white shadow-alta border border-tinta/10 p-3 space-y-2">
+                            <input type="hidden" name="volver" value="mesero">
+                            <label for="nombre-{{ cuenta.id }}" class="block text-xs font-semibold">Nombre de la persona</label>
+                            <input id="nombre-{{ cuenta.id }}" name="nombre" value="{{ cuenta.nombre_cuenta or '' }}" maxlength="{{ largo_nombre }}" placeholder="Ej: Ana" class="campo !py-2 text-sm">
+                            <button type="submit" class="w-full rounded-xl bg-ambar-500 text-selva-950 text-sm font-bold py-2 hover:bg-ambar-300">Guardar</button>
+                        </form>
+                    </details>
+                    <span class="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-dashed border-tinta/25 text-xs font-semibold text-selva-700 px-3 py-2 cursor-not-allowed" title="El cobro lo hace caja (administrador)" aria-disabled="true"><i class="fa-solid fa-lock" aria-hidden="true"></i>Cobro: solo caja</span>
+                </div>
+            </div>
+            {% else %}
+            <p class="mt-3 text-sm text-selva-700">Sin cuentas abiertas.</p>
+            {% endfor %}
+
+            <a href="{{ url_for('atender_mesa', mesa_id=mesa.id) }}" class="brillo mt-4 block text-center rounded-2xl bg-ambar-500 text-selva-950 font-bold py-3 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-ambar-300"><i class="fa-solid fa-utensils mr-2" aria-hidden="true"></i>Tomar pedido</a>
+        </article>
+        {% else %}
+        <p class="text-selva-700">Todavía no hay mesas. El administrador las crea en Administración › Mesas.</p>
+        {% endfor %}
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Separar cuenta - La Selva del Prado</title>
+    {% include '_theme.html' %}
+    <style>
+        .destino input:checked + span { border-color: #c98a3c; background: #fff7ea; box-shadow: 0 0 0 3px rgba(201,138,60,.25); }
+        .destino input:focus-visible + span { box-shadow: 0 0 0 3px rgba(201,138,60,.5); }
+        input[type=number]::-webkit-inner-spin-button { opacity: 1; }
+    </style>
+</head>
+<body class="bg-hueso text-tinta font-sans antialiased">
+<header class="selva-bg text-hueso">
+    <div class="max-w-4xl mx-auto px-4 sm:px-8 py-5 flex flex-wrap items-center gap-4">
+        <a href="{{ volver }}" class="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>Volver</a>
+        <div>
+            <p class="text-[11px] font-semibold tracking-[.3em] uppercase text-ambar-300">Mesa {{ "%02d"|format(origen.mesa_asignada.numero) }}</p>
+            <h1 class="font-display text-3xl sm:text-4xl font-semibold leading-tight">Separar la cuenta de {{ origen.etiqueta_cuenta }}</h1>
+        </div>
+    </div>
+</header>
+
+<main class="max-w-4xl mx-auto px-4 sm:px-8 py-8">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p role="alert" class="mb-5 rounded-2xl text-white text-sm font-semibold px-4 py-3 {{ 'bg-alerta' if category == 'error' else 'bg-esmeralda-700' }}"><i class="fa-solid fa-circle-exclamation mr-2" aria-hidden="true"></i>{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <p class="text-selva-700">Indica cuántas unidades de cada producto paga la otra persona. Puedes pasar una línea completa o solo una parte: por ejemplo, de 2 juanes, 1 para cada uno. El precio de cada producto no cambia.</p>
+
+    <form method="POST" action="{{ url_for('separar_cuenta', pedido_id=origen.id) }}" id="form-separar" class="mt-6 space-y-6">
+        <input type="hidden" name="volver" value="{{ volver_clave }}">
+
+        <section class="bg-papel rounded-3xl shadow-suave overflow-hidden" aria-labelledby="paso-1">
+            <h2 id="paso-1" class="font-display text-2xl font-semibold px-6 pt-5"><span class="inline-grid place-items-center w-7 h-7 rounded-full bg-selva-800 text-hueso text-sm font-sans font-bold mr-2 align-middle">1</span>¿Qué pasa a la otra cuenta?</h2>
+            <div class="overflow-x-auto mt-3">
+                <table class="w-full text-sm">
+                    <thead class="text-left text-selva-700 border-y border-tinta/10"><tr>
+                        <th scope="col" class="font-semibold px-6 py-2.5">Producto</th>
+                        <th scope="col" class="font-semibold px-3 py-2.5 text-right">Pedido</th>
+                        <th scope="col" class="font-semibold px-3 py-2.5 text-right">Precio</th>
+                        <th scope="col" class="font-semibold px-6 py-2.5 text-right">Pasar</th>
+                    </tr></thead>
+                    <tbody class="divide-y divide-tinta/10">
+                        {% for d in origen.detalles %}
+                        <tr>
+                            <td class="px-6 py-3 font-semibold">{{ d.plato.nombre if d.plato else 'Producto eliminado' }}</td>
+                            <td class="px-3 py-3 text-right">{{ d.cantidad }}</td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap">S/ {{ "%.2f"|format(d.precio_unitario) }}</td>
+                            <td class="px-6 py-3">
+                                <div class="flex items-center justify-end gap-2">
+                                    <label for="mover-{{ d.id }}" class="sr-only">Unidades de {{ d.plato.nombre if d.plato else 'este producto' }} que pasan</label>
+                                    <input id="mover-{{ d.id }}" type="number" name="mover_{{ d.id }}" value="0" min="0" max="{{ d.cantidad }}" step="1" inputmode="numeric"
+                                           data-precio="{{ d.precio_unitario }}" class="mover campo !w-20 !py-2 text-center font-semibold">
+                                    <button type="button" data-todo="mover-{{ d.id }}" class="rounded-xl border border-tinta/20 text-xs font-semibold px-3 py-2 hover:bg-selva-100 transition">Todo</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="bg-papel rounded-3xl shadow-suave p-6" aria-labelledby="paso-2">
+            <h2 id="paso-2" class="font-display text-2xl font-semibold"><span class="inline-grid place-items-center w-7 h-7 rounded-full bg-selva-800 text-hueso text-sm font-sans font-bold mr-2 align-middle">2</span>¿A nombre de quién?</h2>
+            <fieldset class="mt-4 grid gap-3 sm:grid-cols-2">
+                <legend class="sr-only">Cuenta que recibe los productos</legend>
+                <label class="destino cursor-pointer sm:col-span-2">
+                    <input type="radio" name="destino" value="nueva" class="sr-only" checked>
+                    <span class="block rounded-2xl border-2 border-tinta/10 bg-white p-4 transition">
+                        <span class="font-bold"><i class="fa-solid fa-user-plus text-ambar-700 mr-2" aria-hidden="true"></i>Nueva cuenta</span>
+                        <span class="block mt-3">
+                            <span class="block text-xs font-semibold mb-1" aria-hidden="true">Nombre de la persona</span>
+                            <input id="nombre_nuevo" name="nombre_nuevo" maxlength="{{ largo_nombre }}" placeholder="Ej: Luis" autocomplete="off" aria-label="Nombre de la persona para la nueva cuenta" class="campo">
+                        </span>
+                    </span>
+                </label>
+                {% for c in otras %}
+                <label class="destino cursor-pointer">
+                    <input type="radio" name="destino" value="{{ c.id }}" class="sr-only">
+                    <span class="flex items-center justify-between gap-3 rounded-2xl border-2 border-tinta/10 bg-white p-4 transition">
+                        <span class="font-bold"><i class="fa-solid fa-user text-selva-600 mr-2" aria-hidden="true"></i>{{ c.etiqueta_cuenta }}</span>
+                        <span class="text-sm text-selva-700">S/ {{ "%.2f"|format(c.total) }}</span>
+                    </span>
+                </label>
+                {% endfor %}
+            </fieldset>
+        </section>
+
+        <section class="selva-bg text-hueso rounded-3xl p-6 shadow-alta" aria-live="polite">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <p class="text-sm text-selva-200">Queda en la cuenta de {{ origen.etiqueta_cuenta }}</p>
+                    <p class="font-display text-4xl font-semibold" id="queda">S/ {{ "%.2f"|format(origen.total) }}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-selva-200">Pasa a la otra cuenta</p>
+                    <p class="font-display text-4xl font-semibold text-ambar-300" id="pasa">S/ 0.00</p>
+                </div>
+            </div>
+            <p id="error-separar" role="alert" class="mt-3 text-sm font-semibold text-[#f0a597] empty:hidden"></p>
+            <button type="submit" class="brillo mt-5 w-full rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso"><i class="fa-solid fa-code-branch mr-2" aria-hidden="true"></i>Separar cuenta</button>
+        </section>
+    </form>
+</main>
+
+<script>
+    const TOTAL = {{ origen.total|tojson }};
+    const campos = [...document.querySelectorAll('.mover')];
+    const moneda = (n) => 'S/ ' + n.toFixed(2);
+
+    function recalcular() {
+        let pasa = 0;
+        campos.forEach((c) => {
+            const max = parseInt(c.max, 10);
+            let n = parseInt(c.value, 10);
+            if (!Number.isFinite(n) || n < 0) n = 0;
+            if (n > max) n = max;
+            pasa += n * parseFloat(c.dataset.precio);
+        });
+        document.getElementById('pasa').textContent = moneda(pasa);
+        document.getElementById('queda').textContent = moneda(Math.max(TOTAL - pasa, 0));
+        return pasa;
+    }
+    campos.forEach((c) => c.addEventListener('input', recalcular));
+    document.querySelectorAll('[data-todo]').forEach((b) => b.addEventListener('click', () => {
+        const campo = document.getElementById(b.dataset.todo);
+        campo.value = campo.max;
+        recalcular();
+    }));
+
+    // Escribir un nombre elige «Nueva cuenta»; elegir una cuenta existente no exige nombre
+    const nombre = document.getElementById('nombre_nuevo');
+    nombre.addEventListener('focus', () => { document.querySelector('input[name=destino][value=nueva]').checked = true; });
+
+    document.getElementById('form-separar').addEventListener('submit', (e) => {
+        const error = document.getElementById('error-separar');
+        error.textContent = '';
+        if (recalcular() <= 0) {
+            e.preventDefault();
+            error.textContent = 'Indica al menos una unidad para pasar a la otra cuenta.';
+        } else if (document.querySelector('input[name=destino]:checked').value === 'nueva' && !nombre.value.trim()) {
+            e.preventDefault();
+            error.textContent = 'Escribe el nombre de la persona para la nueva cuenta.';
+            nombre.focus();
+        }
+    });
+</script>
+</body>
+</html>

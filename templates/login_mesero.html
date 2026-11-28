@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ingreso Mesero - La Selva del Prado</title>
+    {% include '_theme.html' %}
+    <style>
+        .icono-foco:focus-within .icono { color: #e8c790; transform: scale(1.15) rotate(-6deg); }
+        .icono { transition: transform .25s, color .25s; }
+    </style>
+</head>
+<body class="selva-bg min-h-screen text-hueso font-sans antialiased overflow-x-hidden flex items-center justify-center p-4 py-10">
+    <div class="fixed -left-24 -bottom-24 w-[28rem] h-[28rem] rounded-full bg-selva-600/40 blur-3xl" aria-hidden="true"></div>
+    <div class="fixed -right-24 -top-24 w-[26rem] h-[26rem] rounded-full bg-ambar-500/15 blur-3xl" aria-hidden="true"></div>
+
+    <main class="glass entrada relative w-full max-w-md rounded-[2rem] p-7 sm:p-9 shadow-alta">
+        <div class="text-center">
+            <span class="relative inline-grid place-items-center w-16 h-16 rounded-2xl bg-selva-600 text-2xl"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+                <span class="absolute -top-2 -left-2 w-7 h-7 rounded-full bg-hueso text-selva-950 text-sm font-extrabold grid place-items-center">2</span>
+            </span>
+            <p class="mt-4 text-xs font-semibold tracking-[.3em] uppercase text-ambar-300">Acceso de meseros</p>
+            <h1 class="font-display text-5xl mt-2">Panel del Mesero</h1>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <p role="alert" class="mt-5 rounded-2xl bg-alerta/90 text-white text-sm font-semibold px-4 py-3"><i class="fa-solid fa-circle-exclamation mr-2" aria-hidden="true"></i>{{ message }}</p>
+            {% endfor %}
+        {% endwith %}
+
+        {% if meseros %}
+        <form action="{{ url_for('login_mesero') }}" method="POST" class="mt-6 space-y-5">
+            <div class="icono-foco">
+                <label for="mesero_id" class="block text-sm font-semibold mb-2"><i class="icono fa-solid fa-user mr-2 text-ambar-500" aria-hidden="true"></i>¿Quién eres?</label>
+                <select id="mesero_id" name="mesero_id" required class="campo campo-oscuro font-semibold">
+                    <option value="" disabled selected>Selecciona tu nombre</option>
+                    {% for m in meseros %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="icono-foco">
+                <label for="password" class="block text-sm font-semibold mb-2"><i class="icono fa-solid fa-key mr-2 text-ambar-500" aria-hidden="true"></i>Tu clave</label>
+                <input id="password" type="password" name="password" required autocomplete="current-password" class="campo campo-oscuro">
+            </div>
+            <button type="submit" class="brillo w-full rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso">
+                Entrar al panel <i class="fa-solid fa-arrow-right ml-2" aria-hidden="true"></i>
+            </button>
+        </form>
+        {% else %}
+        <p class="mt-6 rounded-2xl bg-white/10 border border-white/15 px-5 py-4 text-sm text-selva-100"><i class="fa-solid fa-circle-info text-ambar-300 mr-2" aria-hidden="true"></i>Todavía no hay meseros registrados. El administrador los crea en <strong>Administración › Meseros</strong>.</p>
+        {% endif %}
+
+        <p class="mt-6 rounded-2xl bg-alerta/15 border border-alerta/35 px-4 py-3 text-xs text-selva-100"><i class="fa-solid fa-lock text-[#f0a597] mr-1.5" aria-hidden="true"></i>Los meseros toman pedidos y separan cuentas, pero no cobran ni entran a Administración.</p>
+        <a href="{{ url_for('home') }}" class="block text-center mt-6 text-sm text-selva-200 hover:text-ambar-300 transition"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>Volver al inicio</a>
+    </main>
+</body>
+</html>
