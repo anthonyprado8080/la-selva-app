@@ -1,9 +1,9 @@
 """Roles de acceso de La Selva del Prado.
 
-* Cliente        -> entra a una mesa con su clave: ve la carta, pide a su nombre y gira la ruleta.
+* Cliente        -> entra a una mesa con su clave: ve la carta y pide a su nombre.
 * Mesero         -> entra con su nombre y clave: atiende cualquier mesa, toma pedidos,
                     corrige cuentas abiertas y las separa por persona. No cobra ni administra.
-* Administrador  -> todo lo anterior, más caja, cobros, boletas, carta, mesas, meseros y ruleta.
+* Administrador  -> todo lo anterior, más caja, cobros, boletas, carta, mesas y meseros.
 
 Las rutas se protegen con los decoradores de este módulo. Si alguien con otro
 rol intenta entrar, ve la página «Acceso restringido» (HTTP 403) que explica
@@ -18,10 +18,9 @@ from models import Mesero
 
 NOMBRES_ROL = {'admin': 'Administrador', 'mesero': 'Mesero', 'cliente': 'Cliente'}
 
-# Lo que muestra la pantalla de inicio y la página de acceso restringido
 PERMISOS = {
     'cliente': {
-        'puede': ['Ver la carta de su mesa', 'Pedir a su propio nombre', 'Girar la Ruleta de la Suerte'],
+        'puede': ['Ver la carta de su mesa', 'Pedir a su propio nombre'],
         'no_puede': ['Cobrar ni ver boletas', 'Entrar al panel de meseros', 'Entrar a Administración'],
     },
     'mesero': {
@@ -30,7 +29,7 @@ PERMISOS = {
         'no_puede': ['Cobrar ni emitir boletas', 'Cambiar la carta o los precios', 'Entrar a Administración'],
     },
     'admin': {
-        'puede': ['Todo lo que hace el mesero', 'Cobrar e imprimir boletas', 'Gestionar carta, mesas, meseros y ruleta',
+        'puede': ['Todo lo que hace el mesero', 'Cobrar e imprimir boletas', 'Gestionar carta, mesas y meseros',
                   'Ver la caja y hacer el cierre del día'],
         'no_puede': [],
     },
@@ -44,7 +43,6 @@ def mesero_actual():
         return None
     mesero = db.session.get(Mesero, mesero_id)
     if mesero is None or not mesero.activo:
-        # También se cierra la mesa que abrió: la abrió sin clave gracias a su rol de mesero
         for clave in ('mesero_id', 'mesero_nombre', 'mesa_id', 'mesa_numero', 'cuenta_id'):
             session.pop(clave, None)
         return None
@@ -55,7 +53,7 @@ def rol_actual():
     """El rol con más permisos de la sesión: admin > mesero > cliente."""
     if session.get('admin_logged_in'):
         return 'admin'
-    if session.get('mesero_id'):
+    if mesero_actual() is not None:
         return 'mesero'
     if session.get('mesa_id'):
         return 'cliente'
@@ -73,7 +71,7 @@ def acceso_denegado(seccion, quien_puede):
 
 
 def solo_admin(vista):
-    """Caja, cobros, carta, mesas, meseros y ruleta: solo el administrador."""
+    """Caja, cobros, carta, mesas y meseros: solo el administrador."""
     @wraps(vista)
     def envoltura(*args, **kwargs):
         if session.get('admin_logged_in'):

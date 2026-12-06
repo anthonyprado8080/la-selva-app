@@ -1,361 +1,521 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Carta - La Selva del Prado</title>
-    {% include '_theme.html' %}
-    <style>
-        .plato img { transition: transform .9s cubic-bezier(.2,.7,.2,1); }
-        .plato:hover img { transform: scale(1.08); }
-        .plato { transition: transform .35s, border-color .35s, box-shadow .35s; }
-        .plato:hover { transform: translateY(-4px); border-color: rgba(232,199,144,.45); box-shadow: 0 24px 40px -22px rgba(0,0,0,.8); }
-        .plato.en-cuenta { border-color: #c98a3c; }
-        .sin-foto { background: linear-gradient(145deg, #1c4a38, #0c241a); }
-        .tres-lineas { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-        .pulso { animation: pulso .3s ease-out; }
-        @keyframes pulso { 50% { transform: scale(1.3); } }
-        .scroll-fino { scrollbar-width: thin; scrollbar-color: rgba(232,199,144,.4) transparent; }
-        .fila-cuenta { animation: entrada .3s ease-out; }
-    </style>
-</head>
-<body class="selva-bg min-h-screen text-hueso font-sans antialiased overflow-x-hidden">
-{% set abierta = cuentas|length > 0 %}
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Carta · Mesa {{ mesa_numero }} · La Selva del Prado{% endblock %}
+{% block page_class %}page-carta{% endblock %}
+
+{% block content %}
 {% set es_personal = rol in ('mesero', 'admin') %}
-<div class="flex gap-4 p-3 sm:p-4 pb-28 lg:pb-4 max-w-[110rem] mx-auto">
+{% set FOTO_RESPALDO = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80' %}
+{% set secciones = [
+  ('Comida', 'Platos de fondo', 'Recetas amazónicas y criollas, preparadas al momento.', 'utensils', comidas),
+  ('Bebida', 'Bebidas', 'Jugos de frutas de la selva, refrescos y más.', 'cup', bebidas),
+  ('Golosinas', 'Golosinas y snacks', 'Algo para picar mientras disfrutas.', 'candy', golosinas),
+  ('Piscina', 'Piscina', 'Entradas y servicios del área de piscina.', 'waves', piscina)
+] %}
 
-    <nav aria-label="Principal" class="glass hidden md:flex flex-col items-center gap-3 w-[4.5rem] shrink-0 rounded-3xl py-5 sticky top-4 h-[calc(100vh-2rem)]">
-        <i class="fa-solid fa-leaf text-2xl text-ambar-300 mb-5" aria-hidden="true"></i>
-        <a href="#carta" title="Carta" aria-label="Carta" class="w-11 h-11 grid place-items-center rounded-2xl bg-ambar-500/25 text-ambar-300 transition hover:bg-ambar-500/40"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i></a>
-        <a href="#cuenta" title="La cuenta" aria-label="La cuenta" class="w-11 h-11 grid place-items-center rounded-2xl text-selva-200 transition hover:bg-white/10 hover:text-hueso"><i class="fa-solid fa-receipt" aria-hidden="true"></i></a>
-        <a href="#mesas" title="Mesas" aria-label="Mesas" class="w-11 h-11 grid place-items-center rounded-2xl text-selva-200 transition hover:bg-white/10 hover:text-hueso"><i class="fa-solid fa-chair" aria-hidden="true"></i></a>
-        <a href="{{ url_for('ruleta.vista') }}" title="Ruleta de la Suerte" aria-label="Ruleta de la Suerte ({{ ruleta.disponibles }} giros)" class="relative w-11 h-11 grid place-items-center rounded-2xl text-selva-200 transition hover:bg-white/10 hover:text-hueso"><i class="fa-solid fa-dharmachakra" aria-hidden="true"></i>{% if ruleta.disponibles %}<span class="absolute -top-1 -right-1 min-w-5 h-5 grid place-items-center rounded-full bg-ambar-500 text-selva-950 text-[11px] font-bold px-1">{{ ruleta.disponibles }}</span>{% endif %}</a>
-        <a href="/logout" title="Salir de la mesa" aria-label="Salir de la mesa" class="mt-auto w-11 h-11 grid place-items-center rounded-2xl text-selva-200 transition hover:bg-alerta/70 hover:text-white"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></a>
-    </nav>
-
-    <div class="flex-1 min-w-0">
-        <header class="flex flex-wrap items-center gap-x-8 gap-y-4 px-1 sm:px-3 py-3">
-            <div class="flex items-center gap-4">
-                {% with logo_class='w-14 h-14 sm:w-16 sm:h-16 shrink-0' %}{% include '_logo.html' %}{% endwith %}
-                <div>
-                    <p class="font-display text-lg leading-none text-selva-200">Recreo Turístico</p>
-                    <p class="font-display text-3xl sm:text-4xl font-semibold leading-tight">La Selva del Prado</p>
-                </div>
-            </div>
-            <div class="text-sm text-selva-200 space-y-1">
-                <p><i class="fa-solid fa-building-columns w-5 text-ambar-300" aria-hidden="true"></i>RUC 10433857009</p>
-                <p><i class="fa-solid fa-location-dot w-5 text-ambar-300" aria-hidden="true"></i>Carretera Tingo María-Monzón, Bella</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-3 ml-auto">
-                <span class="inline-flex items-center gap-2 rounded-xl font-bold px-4 py-2.5 border {{ 'bg-ambar-700 border-ambar-500 text-hueso' if abierta else 'bg-esmeralda-700 border-esmeralda-500 text-white' }}">
-                    <span class="w-2.5 h-2.5 rounded-full {{ 'bg-ambar-300' if abierta else 'bg-esmeralda-300' }}"></span>
-                    Mesa {{ "%02d"|format(mesa_numero) }} ({{ 'Ocupada' if abierta else 'Libre' }})
-                </span>
-                {% if ruleta.disponibles %}
-                <a href="{{ url_for('ruleta.vista') }}" class="brillo inline-flex items-center gap-2 rounded-xl bg-ambar-500 text-selva-950 font-bold px-4 py-2.5 hover:bg-ambar-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-hueso"><i class="fa-solid fa-dharmachakra" aria-hidden="true"></i>¡Girar la ruleta! ({{ ruleta.disponibles }})</a>
-                {% else %}
-                <a href="{{ url_for('ruleta.vista') }}" class="inline-flex items-center gap-2 rounded-xl border border-ambar-500/50 bg-ambar-500/10 px-4 py-2.5 text-sm hover:bg-ambar-500/20 transition" title="Ruleta de la Suerte"><i class="fa-solid fa-dharmachakra text-ambar-300" aria-hidden="true"></i>Cada plato = 1 giro de ruleta</a>
-                {% endif %}
-                {% if mesero_nombre %}
-                <span class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold"><i class="fa-solid fa-clipboard-list text-ambar-300" aria-hidden="true"></i>Atiende: {{ mesero_nombre }}</span>
-                {% endif %}
-                {% if es_personal %}
-                <a href="{{ url_for('panel_mesero') }}" class="inline-flex items-center gap-2 rounded-xl border border-white/25 font-semibold px-4 py-2.5 hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ambar-300"><i class="fa-solid fa-table-list text-sm" aria-hidden="true"></i>Panel del mesero</a>
-                {% endif %}
-                {% if rol == 'admin' %}
-                <a href="{{ url_for('admin_dashboard') }}" class="inline-flex items-center gap-2 rounded-xl border border-ambar-300/50 text-ambar-300 font-semibold px-4 py-2.5 hover:bg-ambar-300/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ambar-300"><i class="fa-solid fa-lock-open text-sm" aria-hidden="true"></i>Administración</a>
-                {% endif %}
-                <a href="/logout" class="md:hidden inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 font-semibold"><i class="fa-solid fa-right-from-bracket text-sm" aria-hidden="true"></i>Salir</a>
-            </div>
-        </header>
-
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% for category, message in messages %}
-                <p role="alert" class="mt-2 rounded-2xl text-white text-sm font-semibold px-4 py-3 {{ 'bg-alerta/90' if category == 'error' else 'bg-esmeralda-700' }}">{{ message }}</p>
-            {% endfor %}
-        {% endwith %}
-
-        <div class="grid gap-4 mt-3 lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_20rem_10.5rem] items-start">
-            <main id="carta" class="glass rounded-3xl p-4 min-w-0 scroll-mt-4">
-                <div class="flex gap-2 overflow-x-auto scroll-fino pb-3" role="group" aria-label="Categorías">
-                    <button type="button" data-filtro="todas" aria-pressed="true" class="chip shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition"><i class="fa-solid fa-border-all mr-1.5" aria-hidden="true"></i>Categorías</button>
-                    {% for clave, etiqueta, icono, items in [('Comida', 'Comidas', 'fa-bowl-food', comidas), ('Bebida', 'Bebidas', 'fa-martini-glass-citrus', bebidas), ('Golosinas', 'Golosinas', 'fa-candy-cane', golosinas), ('Piscina', 'Piscina', 'fa-person-swimming', piscina)] %}
-                        {% if items %}<button type="button" data-filtro="{{ clave }}" aria-pressed="false" class="chip shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition"><i class="fa-solid {{ icono }} mr-1.5" aria-hidden="true"></i>{{ etiqueta }}</button>{% endif %}
-                    {% endfor %}
-                </div>
-
-                <form action="/enviar-pedido" method="POST" id="form-pedidos">
-                    {% for items in [comidas, bebidas, golosinas, piscina] %}{% for item in items %}
-                    <input type="hidden" name="plato_{{ item.id }}" id="input_{{ item.id }}" value="0">
-                    {% endfor %}{% endfor %}
-                </form>
-
-                {% for clave, titulo, items in [('Comida', 'Comidas Principales', comidas), ('Bebida', 'Bebidas Refrescantes', bebidas), ('Golosinas', 'Golosinas y Snacks', golosinas), ('Piscina', 'Accesos a Piscina', piscina)] %}
-                {% if items %}
-                <section data-categoria="{{ clave }}" class="mt-3 first-of-type:mt-1">
-                    <h2 class="font-display text-3xl mb-3 px-1">{{ titulo }}</h2>
-                    <div class="grid gap-4 grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] mb-5">
-                        {% for item in items %}
-                        {% set img_url = url_for('static', filename='uploads/' + item.imagen) if not item.imagen.startswith('http') else item.imagen %}
-                        <article class="plato flex flex-col rounded-3xl bg-selva-900/70 border border-white/10 p-2 min-w-0" data-id="{{ item.id }}" data-nombre="{{ item.nombre }}" data-precio="{{ item.precio }}" data-img="{{ img_url }}">
-                            <div class="relative aspect-[3/2] rounded-2xl overflow-hidden sin-foto">
-                                <img src="{{ img_url }}" alt="{{ item.nombre }}" loading="lazy" class="w-full h-full object-cover" onerror="this.remove()">
-                                {% if session.get('admin_logged_in') %}
-                                <form action="/admin/plato/editar/{{ item.id }}" method="POST" enctype="multipart/form-data" class="absolute top-2 right-2">
-                                    <input type="hidden" name="volver" value="carta">
-                                    <label class="block cursor-pointer rounded-full bg-selva-950/80 backdrop-blur text-hueso text-xs font-semibold px-3 py-2 transition hover:bg-ambar-500 hover:text-selva-950 focus-within:ring-2 focus-within:ring-ambar-300">
-                                        <i class="fa-solid fa-camera mr-1" aria-hidden="true"></i>Subir foto
-                                        <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-label="Subir foto de {{ item.nombre }}" onchange="this.form.submit()">
-                                    </label>
-                                </form>
-                                {% endif %}
-                            </div>
-                            <div class="flex flex-col flex-1 px-2 pt-3 pb-2">
-                                <h3 class="font-bold text-lg leading-tight">{{ item.nombre }}</h3>
-                                <p class="tres-lineas text-xs leading-relaxed text-selva-200 mt-1 mb-3 flex-1">{{ item.descripcion or '' }}</p>
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="font-semibold">S/ {{ "%.2f"|format(item.precio) }}</span>
-                                    <button type="button" data-accion="sumar" data-id="{{ item.id }}" class="btn-agregar rounded-full bg-ambar-300 text-selva-950 text-sm font-bold px-3.5 py-2 hover:bg-hueso active:scale-95 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-hueso"><i class="fa-solid fa-plus mr-1" aria-hidden="true"></i>Agregar</button>
-                                    <div class="contador hidden items-center rounded-full bg-ambar-300 text-selva-950 font-bold">
-                                        <button type="button" data-accion="restar" data-id="{{ item.id }}" aria-label="Quitar uno de {{ item.nombre }}" class="w-9 h-9 rounded-full hover:bg-hueso active:scale-90 transition"><i class="fa-solid fa-minus text-xs" aria-hidden="true"></i></button>
-                                        <span class="cantidad w-6 text-center text-sm">0</span>
-                                        <button type="button" data-accion="sumar" data-id="{{ item.id }}" aria-label="Agregar uno de {{ item.nombre }}" class="w-9 h-9 rounded-full hover:bg-hueso active:scale-90 transition"><i class="fa-solid fa-plus text-xs" aria-hidden="true"></i></button>
-                                    </div>
-                                </div>
-                            </div>
-                        </article>
-                        {% endfor %}
-                    </div>
-                </section>
-                {% endif %}
-                {% endfor %}
-                {% if not (comidas or bebidas or golosinas or piscina) %}
-                <p class="py-20 text-center text-selva-200">La carta todavía no tiene productos disponibles.</p>
-                {% endif %}
-            </main>
-
-            <aside id="cuenta" aria-label="La cuenta" class="glass rounded-3xl shadow-alta flex flex-col lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] scroll-mt-4">
-                <div class="px-5 pt-5 pb-3 border-b border-white/10">
-                    <h2 class="font-bold text-2xl">La Cuenta</h2>
-                </div>
-                <div class="overflow-y-auto scroll-fino flex-1 px-5 min-h-[6rem]">
-                    <div id="por-enviar" class="hidden pt-3">
-                        <p class="text-[11px] font-bold tracking-[.2em] uppercase text-ambar-300">Por enviar</p>
-                        <ul id="lineas" class="divide-y divide-white/10"></ul>
-                    </div>
-                    {% if abierta %}
-                    {% for cuenta in cuentas %}
-                    <div class="pt-3 pb-1">
-                        <p class="flex items-center justify-between gap-2 text-[11px] font-bold tracking-[.2em] uppercase text-esmeralda-300"><span class="truncate"><i class="fa-solid fa-user mr-1.5" aria-hidden="true"></i>{{ cuenta.etiqueta_cuenta }} · en cocina</span><span class="tracking-normal text-xs">S/ {{ "%.2f"|format(cuenta.total) }}</span></p>
-                        <ul class="divide-y divide-white/10">
-                            {% for detalle in cuenta.detalles %}
-                            <li class="flex items-center gap-3 py-2.5 text-sm">
-                                <span class="font-bold text-ambar-300 w-7 shrink-0">{{ detalle.cantidad }}×</span>
-                                <span class="flex-1 min-w-0"><span class="block font-semibold truncate">{{ detalle.plato.nombre if detalle.plato else 'Producto eliminado' }}</span><span class="text-xs text-selva-200">{{ detalle.hora_pedido.strftime('%I:%M %p') }}</span></span>
-                                <span class="whitespace-nowrap">S/ {{ "%.2f"|format(detalle.cantidad * detalle.precio_unitario) }}</span>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                    {% endfor %}
-                    {% else %}
-                    <p id="cuenta-vacia" class="py-8 text-center text-sm text-selva-200"><i class="fa-solid fa-utensils block text-2xl text-ambar-500 mb-3" aria-hidden="true"></i>Agrega algo de la carta para empezar.</p>
-                    {% endif %}
-                </div>
-                <div class="px-5 pt-3 pb-3 border-t border-white/10">
-                    <label for="cuenta-destino" class="block text-[11px] font-bold tracking-[.2em] uppercase text-ambar-300 mb-2">¿A nombre de quién?</label>
-                    <select id="cuenta-destino" name="cuenta" form="form-pedidos" class="campo campo-oscuro !py-2.5 text-sm font-semibold">
-                        {% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if c.id == cuenta_sugerida }}>{{ c.etiqueta_cuenta }} · S/ {{ "%.2f"|format(c.total) }}</option>{% endfor %}
-                        <option value="nueva" {{ 'selected' if not cuenta_sugerida }}>{{ '+ Nueva cuenta (otra persona)' if abierta else 'Nueva cuenta' }}</option>
-                    </select>
-                    <div id="caja-nombre" class="mt-2">
-                        <label for="nombre_cuenta" class="sr-only">Nombre de la persona que paga</label>
-                        <input id="nombre_cuenta" name="nombre_cuenta" form="form-pedidos" maxlength="{{ largo_nombre }}" autocomplete="off" placeholder="{{ 'Nombre de quien paga (ej: Ana)' if abierta else 'Tu nombre (opcional, ej: Ana)' }}" class="campo campo-oscuro !py-2.5 text-sm">
-                    </div>
-                    <p class="text-xs text-selva-200 mt-1.5">Cada persona de la mesa puede tener su propia cuenta y pagarla por separado.</p>
-                </div>
-                <div class="px-5 py-4 border-t border-white/10 space-y-1.5 text-sm">
-                    {% if abierta %}<div class="flex justify-between"><span>{{ 'Cuentas de la mesa' if cuentas|length > 1 else 'Cuenta abierta' }}</span><span>S/ {{ "%.2f"|format(total_mesa) }}</span></div>{% endif %}
-                    <div class="flex justify-between"><span>Por enviar</span><span id="subtotal">S/ 0.00</span></div>
-                    <div class="flex items-baseline justify-between pt-2"><span class="font-bold">Total</span><span id="total" class="font-display text-4xl font-semibold leading-none">S/ {{ "%.2f"|format(total_mesa) }}</span></div>
-                    <button type="submit" form="form-pedidos" id="btn-enviar" disabled class="brillo mt-3 w-full rounded-2xl bg-ambar-500 text-selva-950 font-bold py-3.5 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso"><i class="fa-solid fa-fire-burner mr-2" aria-hidden="true"></i>Enviar a cocina</button>
-                    {% if abierta and rol == 'admin' %}
-                    {% for c in cuentas %}
-                    <a href="{{ url_for('admin_dashboard', pedido=c.id) }}" class="brillo block mt-2 w-full rounded-2xl bg-esmeralda-700 text-white text-center font-bold py-3 ring-2 ring-ambar-300 hover:bg-esmeralda-500 focus:outline-none focus-visible:ring-4"><i class="fa-solid fa-cash-register mr-2" aria-hidden="true"></i>Cobrar a {{ c.etiqueta_cuenta }} (S/ {{ "%.2f"|format(c.total) }})</a>
-                    {% endfor %}
-                    {% elif abierta %}
-                    <p class="mt-2 rounded-2xl border border-dashed border-white/25 px-4 py-3 text-center text-xs text-selva-200"><i class="fa-solid fa-lock mr-1.5" aria-hidden="true"></i>{{ 'El cobro lo hace caja (administrador).' if es_personal else 'Para pagar, pide tu cuenta al mesero o en caja.' }}</p>
-                    {% endif %}
-                </div>
-            </aside>
-
-            <aside id="mesas" aria-label="Mesas" class="glass rounded-3xl p-4 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] overflow-y-auto scroll-fino scroll-mt-4">
-                <h2 class="font-display text-2xl text-center mb-3">{{ mesas|length }} Mesas</h2>
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] xl:grid-cols-2 gap-x-2 gap-y-3">
-                    {% for mesa in mesas %}
-                    {% set ocupada = mesa.pedidos | selectattr("estado", "equalto", "Pendiente") | list %}
-                    {% set clases = 'bg-ambar-700 border-ambar-500' if ocupada else 'bg-esmeralda-700 border-esmeralda-500' %}
-                    {% if mesa.numero == mesa_numero %}
-                    <div class="text-center" aria-current="true">
-                        <span class="block rounded-xl border-2 font-bold text-lg py-2 ring-2 ring-hueso ring-offset-2 ring-offset-selva-900 {{ clases }}">{{ "%02d"|format(mesa.numero) }}</span>
-                        <span class="block text-[11px] mt-1 font-semibold">{{ 'Ocupada' if ocupada else 'Libre' }}</span>
-                    </div>
-                    {% else %}
-                    <a href="{{ url_for('atender_mesa', mesa_id=mesa.id) if es_personal else '/login-mesa?mesa=' ~ mesa.numero }}" title="Abrir Mesa {{ mesa.numero }}" class="text-center group focus:outline-none">
-                        <span class="block rounded-xl border-2 font-bold text-lg py-2 transition group-hover:-translate-y-0.5 group-hover:brightness-125 group-focus-visible:ring-2 group-focus-visible:ring-hueso {{ clases }}">{{ "%02d"|format(mesa.numero) }}</span>
-                        <span class="block text-[11px] mt-1 text-selva-200">{{ 'Ocupada' if ocupada else 'Libre' }}</span>
-                    </a>
-                    {% endif %}
-                    {% endfor %}
-                </div>
-            </aside>
-        </div>
+<section class="carta-hero">
+  <div class="carta-hero-main">
+    <div class="mesa-badge"><div><small>Mesa</small><strong>{{ mesa_numero }}</strong></div></div>
+    <div>
+      {% if es_personal %}
+        <h1>Tomando pedido</h1>
+        <p>Estás cargando productos a la Mesa {{ mesa_numero }}{% if rol == 'mesero' %} como <strong>{{ mesero_nombre }}</strong>{% endif %}.</p>
+      {% else %}
+        <h1>Nuestra carta</h1>
+        <p>Elige lo que quieras y envíalo a cocina. Pagas al final, en caja.</p>
+      {% endif %}
     </div>
+  </div>
+  {% if es_personal %}
+    <a href="{{ url_for('logout') if rol == 'mesero' else url_for('admin_dashboard') }}" class="btn btn-on-dark">
+      {{ icon('arrow-left') }} {{ 'Volver al salón' if rol == 'mesero' else 'Volver a caja' }}
+    </a>
+  {% endif %}
+</section>
+
+<div class="carta-nav">
+  <div class="chips" role="toolbar" aria-label="Filtrar por categoría">
+    <button type="button" class="chip" data-cat="all" aria-pressed="true">{{ icon('grid') }} Todo</button>
+    {% for clave, titulo, _, ico, lista in secciones if lista %}
+      <button type="button" class="chip" data-cat="{{ clave }}" aria-pressed="false">{{ icon(ico) }} {{ titulo }} <small>{{ lista|length }}</small></button>
+    {% endfor %}
+  </div>
+  <label class="input-icon carta-search">
+    <span class="sr-only">Buscar en la carta</span>
+    {{ icon('search') }}
+    <input type="search" id="dish-search" class="input" placeholder="Buscar plato o bebida" autocomplete="off">
+  </label>
 </div>
 
-<a href="#cuenta" class="lg:hidden fixed z-20 bottom-4 inset-x-4 flex items-center justify-between rounded-full bg-selva-800 border border-ambar-500/60 text-hueso px-6 py-4 shadow-alta">
-    <span class="font-bold"><i class="fa-solid fa-receipt mr-2 text-ambar-300" aria-hidden="true"></i>Ver cuenta <span id="barra-cantidad" class="ml-1 inline-block min-w-6 rounded-full bg-ambar-500 text-selva-950 text-sm px-2 py-0.5 text-center">0</span></span>
-    <span id="barra-total" class="font-display text-2xl">S/ {{ "%.2f"|format(total_mesa) }}</span>
-</a>
+<div class="carta-layout">
+  <form id="order-form" action="{{ url_for('enviar_pedido') }}" method="POST">
+    {% for clave, titulo, descripcion, ico, lista in secciones if lista %}
+      <section class="menu-section" data-section="{{ clave }}" aria-labelledby="sec-{{ clave }}">
+        <div class="menu-section-head">
+          <h2 id="sec-{{ clave }}">{{ titulo }}</h2>
+          <p>{{ descripcion }}</p>
+        </div>
+        <div class="menu-grid">
+          {% for plato in lista %}
+            {% set img = plato.imagen if plato.imagen and plato.imagen.startswith('http') else url_for('static', filename='uploads/' ~ (plato.imagen or '')) %}
+            {% set nombre_plato = (plato.nombre|capitalize if plato.nombre.islower() else plato.nombre)|trim %}
+            <article class="dish" id="plato-{{ plato.id }}" data-search="{{ plato.nombre|lower }} {{ (plato.descripcion or '')|lower }}"
+                     data-id="{{ plato.id }}" data-cat="{{ clave }}" data-cat-label="{{ titulo }}" data-nombre="{{ nombre_plato }}"
+                     data-desc="{{ plato.descripcion or '' }}" data-precio="{{ plato.precio }}" data-img="{{ img }}"
+                     data-popular="{{ 'true' if plato.id in populares else 'false' }}">
+              <div class="dish-media" data-ver>
+                <img src="{{ img }}" alt="{{ nombre_plato }}" loading="lazy" onerror="this.onerror=null;this.src='{{ FOTO_RESPALDO }}'">
+                {% if plato.id in populares %}<span class="dish-badge">{{ icon('chef-hat') }} Más pedido</span>{% endif %}
+                <span class="dish-qty-flag" aria-hidden="true">{{ icon('check') }} <span data-flag>0</span><span class="flag-text"> en tu pedido</span></span>
+                <span class="dish-zoom" aria-hidden="true">{{ icon('eye') }} Ver detalle</span>
+                {% if rol == 'admin' %}
+                  <button type="button" class="dish-photo-btn" data-foto="{{ url_for('editar_plato', id=plato.id) }}" data-nombre="{{ plato.nombre }}" title="Cambiar foto" aria-label="Cambiar foto de {{ plato.nombre }}">{{ icon('camera') }}</button>
+                {% endif %}
+              </div>
+              <div class="dish-body">
+                <h3 class="dish-name"><button type="button" class="dish-name-btn" data-ver aria-haspopup="dialog">{{ nombre_plato }}</button></h3>
+                {% if plato.descripcion %}<p class="dish-desc">{{ plato.descripcion }}</p>{% endif %}
+                <div class="dish-foot">
+                  <span class="dish-price">{{ plato.precio|soles }}</span>
+                  <div class="qty is-empty" data-qty>
+                    <button type="button" class="qty-btn qty-minus" data-step="-1" aria-label="Quitar un {{ plato.nombre }}">{{ icon('minus') }}</button>
+                    <input type="number" class="qty-val" name="plato_{{ plato.id }}" value="0" min="0" max="99" readonly tabindex="-1"
+                           aria-label="Cantidad de {{ plato.nombre }}" data-id="{{ plato.id }}" data-nombre="{{ plato.nombre }}" data-precio="{{ plato.precio }}">
+                    <button type="button" class="qty-btn qty-plus" data-step="1" aria-label="Agregar {{ plato.nombre }}">{{ icon('plus') }}<span class="qty-add">Agregar</span></button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
 
+    <div class="card no-results mt-2" id="no-results">
+      <div class="empty">
+        <span class="empty-icon">{{ icon('search') }}</span>
+        <strong>No encontramos ese producto</strong>
+        <p>Prueba con otra palabra o revisa todas las categorías.</p>
+      </div>
+    </div>
+
+    {% if not (comidas or bebidas or golosinas or piscina) %}
+      <div class="card">
+        <div class="empty">
+          <span class="empty-icon">{{ icon('book-open') }}</span>
+          <strong>La carta se está actualizando</strong>
+          <p>En este momento no hay productos disponibles. Consulta con tu mesero.</p>
+        </div>
+      </div>
+    {% endif %}
+  </form>
+
+  <div class="order-col">
+    {# ---------- Nuevo pedido ---------- #}
+    <section class="card order-panel" id="order-panel" aria-labelledby="order-title">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="order-title">{{ icon('bag') }} Tu pedido</h2>
+          <p class="card-sub" id="order-count">Aún no agregas productos</p>
+        </div>
+        <button type="button" class="btn btn-on-dark btn-icon btn-sm order-close" data-cart-close aria-label="Cerrar pedido">{{ icon('x') }}</button>
+      </div>
+      <div class="card-body">
+        <div id="order-lines" class="order-lines">
+          <div class="order-empty">{{ icon('utensils') }}Toca <strong>Agregar</strong> en cualquier plato para empezar tu pedido.</div>
+        </div>
+
+        <div class="order-total"><span>Total del pedido</span><strong id="order-total">S/ 0.00</strong></div>
+
+        <fieldset class="field" style="border:0; padding:0; margin:0;">
+          <legend class="label" style="margin-bottom:.5rem;">¿A nombre de quién?</legend>
+          <div class="choice-list">
+            {% for c in cuentas %}
+              <label class="choice">
+                <input type="radio" name="cuenta" value="{{ c.id }}" form="order-form" {% if c.id == cuenta_sugerida %}checked{% endif %}>
+                <span class="choice-box">
+                  <span class="choice-radio"></span>
+                  <span class="avatar avatar-sm">{{ c.etiqueta_cuenta|inicial }}</span>
+                  <span class="choice-main"><strong>{{ c.etiqueta_cuenta }}</strong><small>Lleva {{ c.total|soles }}</small></span>
+                </span>
+              </label>
+            {% endfor %}
+            <label class="choice">
+              <input type="radio" name="cuenta" value="nueva" form="order-form" {% if cuenta_sugerida is none %}checked{% endif %}>
+              <span class="choice-box">
+                <span class="choice-radio"></span>
+                <span class="avatar avatar-sm avatar-ambar">{{ icon('plus') }}</span>
+                <span class="choice-main"><strong>{{ 'Otra persona' if cuentas else 'Cuenta de la mesa' }}</strong><small>{{ 'Abre una cuenta nueva' if cuentas else 'Puedes ponerle tu nombre' }}</small></span>
+              </span>
+            </label>
+          </div>
+          <div class="field mt-1" id="nombre-cuenta-box" {% if cuenta_sugerida is not none %}hidden{% endif %}>
+            <label class="label" for="nombre-cuenta">Nombre <span class="label-hint">(opcional)</span></label>
+            <input type="text" id="nombre-cuenta" name="nombre_cuenta" form="order-form" maxlength="{{ largo_nombre }}" class="input" placeholder="Ej. Ana — vacío = Cuenta general" autocomplete="off">
+            <span class="hint">Con un nombre, cada persona puede pagar lo suyo por separado.</span>
+          </div>
+        </fieldset>
+
+        <button type="submit" form="order-form" id="btn-enviar" class="btn btn-primary btn-lg btn-block mt-3" disabled>
+          {{ icon('send') }} <span id="btn-enviar-text">Enviar a cocina</span>
+        </button>
+        <p class="order-legal">{{ icon('info') }}<span>El pedido se suma a la cuenta elegida. {% if not es_personal %}Pagas al final, en caja.{% endif %}</span></p>
+      </div>
+    </section>
+
+    {# ---------- Cuenta de la mesa ---------- #}
+    <section class="card" aria-labelledby="mesa-cuenta-title">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="mesa-cuenta-title">{{ icon('receipt') }} Cuenta de la mesa</h2>
+          <p class="card-sub">{{ cuentas|length }} {{ 'cuenta abierta' if cuentas|length == 1 else 'cuentas abiertas' }}</p>
+        </div>
+        <strong class="num" style="font-size:1.15rem;">{{ total_mesa|soles }}</strong>
+      </div>
+      <div class="card-body">
+        {% if cuentas %}
+          <div class="bill-list">
+            {% for c in cuentas %}
+              <details class="bill-mini" {% if cuentas|length == 1 %}open{% endif %}>
+                <summary>
+                  <span class="avatar avatar-sm">{{ c.etiqueta_cuenta|inicial }}</span>
+                  <span class="bill-mini-main">
+                    <strong>{{ c.etiqueta_cuenta }}</strong>
+                    <small>{{ c.detalles|sum(attribute='cantidad') }} productos{% if c.mesero %} · atiende {{ c.mesero.nombre|title }}{% endif %}</small>
+                  </span>
+                  <span class="bill-mini-total">{{ c.total|soles }}</span>
+                  {{ icon('chevron-down', 'chev') }}
+                </summary>
+                <div class="bill-mini-body">
+                  <div class="lines">
+                    {% for d in c.detalles %}
+                      <div class="line">
+                        <span class="line-qty">{{ d.cantidad }}×</span>
+                        <span class="line-name">{{ d.plato.nombre if d.plato else 'Producto retirado' }}</span>
+                        <span class="line-amount">{{ (d.cantidad * d.precio_unitario)|soles }}</span>
+                        {% if es_personal %}
+                          <form action="{{ url_for('editar_detalle', detalle_id=d.id) }}" method="POST" class="line-tools">
+                            <input type="hidden" name="volver" value="carta">
+                            <button type="submit" name="accion" value="restar" title="Quitar uno" aria-label="Quitar uno">{{ icon('minus') }}</button>
+                            <button type="submit" name="accion" value="sumar" title="Agregar uno" aria-label="Agregar uno">{{ icon('plus') }}</button>
+                          </form>
+                        {% endif %}
+                      </div>
+                    {% endfor %}
+                  </div>
+                  {% if es_personal %}
+                    <div class="bill-mini-actions">
+                      <a href="{{ url_for('separar_cuenta', pedido_id=c.id, volver='carta') }}" class="btn btn-sm">{{ icon('scissors') }} Separar</a>
+                      {% if rol == 'admin' %}
+                        <a href="{{ url_for('admin_dashboard', pedido=c.id) }}#cobros" class="btn btn-sm btn-accent">{{ icon('wallet') }} Cobrar</a>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                </div>
+              </details>
+            {% endfor %}
+          </div>
+          {% if not es_personal %}
+            <p class="order-legal">{{ icon('wallet') }}<span>Para pagar, acércate a caja o pide la cuenta a tu mesero. Aceptamos efectivo, Yape/Plin y tarjeta.</span></p>
+          {% endif %}
+        {% else %}
+          <div class="empty" style="padding:1.25rem .5rem;">
+            <span class="empty-icon">{{ icon('receipt') }}</span>
+            <strong>Sin consumos todavía</strong>
+            <p>Cuando envíes tu primer pedido, aquí verás lo que lleva la mesa.</p>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog class="modal dish-sheet" id="dlg-plato" aria-labelledby="sheet-nombre">
+  <div class="sheet-media">
+    <img id="sheet-img" src="" alt="">
+    <button type="button" class="sheet-close" data-close-dialog aria-label="Cerrar">{{ icon('x') }}</button>
+    <span class="dish-badge" id="sheet-popular" hidden>{{ icon('chef-hat') }} Más pedido en La Selva</span>
+  </div>
+  <div class="sheet-body">
+    <span class="eyebrow" id="sheet-cat"></span>
+    <div class="sheet-title">
+      <h2 id="sheet-nombre"></h2>
+      <strong class="dish-price" id="sheet-precio"></strong>
+    </div>
+    <p class="sheet-desc" id="sheet-desc"></p>
+    <p class="sheet-in-cart" id="sheet-en-pedido" hidden>{{ icon('check') }} <span></span></p>
+
+    <div class="sheet-pairing" id="sheet-sugerencias" hidden>
+      <h3 id="sheet-sug-titulo">Acompáñalo con</h3>
+      <div class="pairing-list" id="sheet-sug-lista"></div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <div class="qty qty-lg" aria-label="Cantidad">
+      <button type="button" class="qty-btn" id="sheet-menos" aria-label="Quitar uno">{{ icon('minus') }}</button>
+      <output class="qty-val" id="sheet-cant" aria-live="polite">1</output>
+      <button type="button" class="qty-btn" id="sheet-mas" aria-label="Agregar uno">{{ icon('plus') }}</button>
+    </div>
+    <button type="button" class="btn btn-primary btn-lg" id="sheet-agregar">{{ icon('bag') }} <span>Agregar · S/ 0.00</span></button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite">{{ icon('check') }}<span></span></div>
+
+<div class="cart-bar" id="cart-bar" aria-hidden="true">
+  <span class="cart-bar-count" id="cart-bar-count">0</span>
+  <span class="cart-bar-total" id="cart-bar-total">S/ 0.00</span>
+  <button type="button" class="btn btn-accent" data-cart-open>Ver pedido {{ icon('arrow-right') }}</button>
+</div>
+
+{% if rol == 'admin' %}
+  <dialog class="modal" id="dlg-foto" aria-labelledby="dlg-foto-title">
+    <form id="form-foto" method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="volver" value="carta">
+      <div class="modal-head">
+        <div><h2 id="dlg-foto-title">Cambiar foto</h2><p class="card-sub" id="dlg-foto-nombre"></p></div>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="Cerrar">{{ icon('x') }}</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label class="label" for="foto-input">Imagen del producto</label>
+          <input type="file" id="foto-input" name="imagen" accept=".jpg,.jpeg,.png,.webp" class="input" required>
+          <span class="hint">JPG, PNG o WEBP. Se ve mejor en formato horizontal.</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-dialog>Cancelar</button>
+        <button type="submit" class="btn btn-primary">{{ icon('image') }} Guardar foto</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
 <script>
-    const CLAVE_BORRADOR = 'selva.pedido.mesa{{ mesa_numero }}';
-    const TOTAL_ABIERTO = {{ total_mesa|tojson }};
-    const MAX_CANTIDAD = 200;
-    const platos = {};
-    document.querySelectorAll('.plato').forEach((card) => {
-        platos[card.dataset.id] = { card, nombre: card.dataset.nombre, precio: parseFloat(card.dataset.precio) };
+(function () {
+  const form = document.getElementById('order-form');
+  const inputs = Array.from(form.querySelectorAll('.qty-val'));
+  const lineas = document.getElementById('order-lines');
+  const vacio = lineas.innerHTML;
+  const soles = (n) => 'S/ ' + n.toFixed(2);
+  const escapar = (t) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function fijar(input, valor) {
+    valor = Math.max(0, Math.min(99, valor));
+    input.value = valor;
+    const qty = input.closest('[data-qty]');
+    qty.classList.toggle('is-empty', valor === 0);
+    const dish = input.closest('.dish');
+    dish.classList.toggle('is-selected', valor > 0);
+    dish.querySelector('[data-flag]').textContent = valor;
+    actualizar();
+  }
+
+  form.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-step]');
+    if (!btn) return;
+    const input = btn.closest('[data-qty]').querySelector('.qty-val');
+    fijar(input, parseInt(input.value || '0', 10) + parseInt(btn.dataset.step, 10));
+  });
+
+  lineas.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-line-step]');
+    if (!btn) return;
+    const input = form.querySelector('.qty-val[data-id="' + btn.dataset.id + '"]');
+    fijar(input, parseInt(input.value || '0', 10) + parseInt(btn.dataset.lineStep, 10));
+  });
+
+  function actualizar() {
+    let items = 0, total = 0, html = '';
+    inputs.forEach((inp) => {
+      const q = parseInt(inp.value || '0', 10);
+      if (!q) return;
+      const precio = parseFloat(inp.dataset.precio);
+      items += q; total += q * precio;
+      html += '<div class="order-line"><div><strong>' + escapar(inp.dataset.nombre) + '</strong><br><small>' + soles(precio) + ' c/u</small></div>'
+        + '<span class="num">' + soles(q * precio) + '</span>'
+        + '<div class="qty qty-light" style="grid-column:1/-1;justify-self:start">'
+        + '<button type="button" class="qty-btn" data-line-step="-1" data-id="' + inp.dataset.id + '" aria-label="Quitar uno">−</button>'
+        + '<span class="qty-val" style="display:inline-block">' + q + '</span>'
+        + '<button type="button" class="qty-btn" data-line-step="1" data-id="' + inp.dataset.id + '" aria-label="Agregar uno">+</button></div></div>';
     });
-    let cantidades = {};
+    lineas.innerHTML = items ? html : vacio;
+    document.getElementById('order-total').textContent = soles(total);
+    document.getElementById('order-count').textContent = items ? (items + (items === 1 ? ' producto' : ' productos') + ' por enviar') : 'Aún no agregas productos';
+    document.getElementById('btn-enviar').disabled = !items;
+    document.getElementById('btn-enviar-text').textContent = items ? 'Enviar a cocina · ' + soles(total) : 'Enviar a cocina';
+    const barra = document.getElementById('cart-bar');
+    barra.classList.toggle('is-visible', items > 0);
+    barra.setAttribute('aria-hidden', String(!items));
+    document.getElementById('cart-bar-count').textContent = items;
+    document.getElementById('cart-bar-total').textContent = soles(total);
+    if (!items) document.body.classList.remove('cart-open');
+  }
 
-    const moneda = (n) => 'S/ ' + n.toFixed(2);
-    const $ = (id) => document.getElementById(id);
+  /* Cuenta: mostrar el nombre solo al abrir una nueva */
+  document.querySelectorAll('input[name="cuenta"]').forEach((r) => r.addEventListener('change', () => {
+    document.getElementById('nombre-cuenta-box').hidden = r.value !== 'nueva' || !r.checked;
+    if (r.value === 'nueva' && r.checked) document.getElementById('nombre-cuenta').focus();
+  }));
 
-    function guardarBorrador() {
-        try { localStorage.setItem(CLAVE_BORRADOR, JSON.stringify(cantidades)); } catch (e) { /* solo es una comodidad */ }
-    }
+  /* Evitar doble envío */
+  form.addEventListener('submit', () => {
+    const btn = document.getElementById('btn-enviar');
+    setTimeout(() => { btn.disabled = true; btn.querySelector('span').textContent = 'Enviando…'; }, 0);
+  });
 
-    function cargarBorrador() {
-        try {
-            const guardado = JSON.parse(localStorage.getItem(CLAVE_BORRADOR)) || {};
-            Object.entries(guardado).forEach(([id, cant]) => { if (platos[id] && cant > 0) cantidades[id] = Math.min(cant, MAX_CANTIDAD); });
-        } catch (e) { cantidades = {}; }
-    }
-
-    function fijarCantidad(id, cant) {
-        if (cant < 0 || cant > MAX_CANTIDAD) return;
-        if (cant === 0) delete cantidades[id]; else cantidades[id] = cant;
-        guardarBorrador();
-        pintar();
-    }
-
-    function pintar() {
-        let subtotal = 0, piezas = 0;
-        const lineas = $('lineas');
-        lineas.replaceChildren();
-        Object.entries(platos).forEach(([id, plato]) => {
-            const cant = cantidades[id] || 0;
-            $('input_' + id).value = cant;
-            plato.card.classList.toggle('en-cuenta', cant > 0);
-            plato.card.querySelector('.btn-agregar').classList.toggle('hidden', cant > 0);
-            plato.card.querySelector('.contador').classList.toggle('hidden', cant === 0);
-            plato.card.querySelector('.contador').classList.toggle('flex', cant > 0);
-            plato.card.querySelector('.cantidad').textContent = cant;
-            if (!cant) return;
-            subtotal += cant * plato.precio;
-            piezas += cant;
-            const li = document.createElement('li');
-            li.className = 'fila-cuenta flex items-center gap-3 py-2.5 text-sm';
-            const img = document.createElement('img');
-            img.src = plato.card.dataset.img;
-            img.alt = '';
-            img.className = 'w-11 h-11 rounded-xl object-cover shrink-0 sin-foto';
-            const texto = document.createElement('div');
-            texto.className = 'flex-1 min-w-0';
-            const nombre = document.createElement('p');
-            nombre.className = 'font-semibold truncate';
-            nombre.textContent = plato.nombre;
-            const precio = document.createElement('p');
-            precio.className = 'text-xs text-selva-200';
-            precio.textContent = moneda(cant * plato.precio);
-            texto.append(nombre, precio);
-            const botones = document.createElement('div');
-            botones.className = 'flex items-center rounded-full border border-white/20';
-            [['restar', 'fa-minus', 'Quitar uno de '], ['sumar', 'fa-plus', 'Agregar uno de ']].forEach(([accion, icono, etiqueta], i) => {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.dataset.accion = accion;
-                b.dataset.id = id;
-                b.setAttribute('aria-label', etiqueta + plato.nombre);
-                b.className = 'w-7 h-7 rounded-full text-[10px] hover:bg-white/15 transition';
-                b.innerHTML = `<i class="fa-solid ${icono}" aria-hidden="true"></i>`;
-                botones.append(b);
-                if (i === 0) {
-                    const n = document.createElement('span');
-                    n.className = 'w-5 text-center text-xs font-bold';
-                    n.textContent = cant;
-                    botones.append(n);
-                }
-            });
-            li.append(img, texto, botones);
-            lineas.append(li);
-        });
-        const total = TOTAL_ABIERTO + subtotal;
-        $('por-enviar').classList.toggle('hidden', piezas === 0);
-        if ($('cuenta-vacia')) $('cuenta-vacia').classList.toggle('hidden', piezas > 0);
-        $('subtotal').textContent = moneda(subtotal);
-        $('total').textContent = moneda(total);
-        $('barra-total').textContent = moneda(total);
-        $('barra-cantidad').textContent = piezas;
-        $('btn-enviar').disabled = piezas === 0;
-    }
-
-    document.addEventListener('click', (e) => {
-        const boton = e.target.closest('[data-accion]');
-        if (!boton) return;
-        const id = boton.dataset.id;
-        const antes = cantidades[id] || 0;
-        fijarCantidad(id, antes + (boton.dataset.accion === 'sumar' ? 1 : -1));
-        const contador = platos[id].card.querySelector('.cantidad');
-        contador.classList.remove('pulso');
-        void contador.offsetWidth;
-        contador.classList.add('pulso');
-        // El botón Agregar se oculta o reaparece: el foco no debe perderse
-        if (boton.classList.contains('btn-agregar')) platos[id].card.querySelector('.contador [data-accion="sumar"]').focus();
-        else if (!cantidades[id] && boton.closest('.contador')) platos[id].card.querySelector('.btn-agregar').focus();
+  /* Filtro por categoría y búsqueda */
+  let cat = 'all';
+  const busqueda = document.getElementById('dish-search');
+  document.querySelectorAll('.carta-nav .chip').forEach((chip) => chip.addEventListener('click', () => {
+    document.querySelectorAll('.carta-nav .chip').forEach((c) => c.setAttribute('aria-pressed', 'false'));
+    chip.setAttribute('aria-pressed', 'true');
+    cat = chip.dataset.cat;
+    filtrar();
+  }));
+  busqueda.addEventListener('input', filtrar);
+  function filtrar() {
+    const q = busqueda.value.trim().toLowerCase();
+    let visibles = 0;
+    document.querySelectorAll('.menu-section').forEach((sec) => {
+      const okCat = cat === 'all' || sec.dataset.section === cat;
+      let n = 0;
+      sec.querySelectorAll('.dish').forEach((d) => {
+        const ok = okCat && (!q || d.dataset.search.includes(q));
+        d.hidden = !ok; if (ok) n++;
+      });
+      sec.hidden = n === 0; visibles += n;
     });
+    document.getElementById('no-results').classList.toggle('is-visible', visibles === 0 && inputs.length > 0);
+  }
 
-    function filtrar(valor) {
-        document.querySelectorAll('.chip').forEach((chip) => {
-            const activo = chip.dataset.filtro === valor;
-            chip.setAttribute('aria-pressed', activo);
-            chip.classList.toggle('bg-ambar-300', activo);
-            chip.classList.toggle('text-selva-950', activo);
-            chip.classList.toggle('bg-white/10', !activo);
-            chip.classList.toggle('hover:bg-white/20', !activo);
-        });
-        document.querySelectorAll('[data-categoria]').forEach((s) => {
-            s.classList.toggle('hidden', valor !== 'todas' && s.dataset.categoria !== valor);
-        });
-    }
-    document.querySelectorAll('.chip').forEach((chip) => chip.addEventListener('click', () => filtrar(chip.dataset.filtro)));
+  /* Panel de pedido en móvil */
+  document.querySelector('[data-cart-open]').addEventListener('click', () => document.body.classList.add('cart-open'));
+  document.querySelector('[data-cart-close]').addEventListener('click', () => document.body.classList.remove('cart-open'));
+  document.addEventListener('click', (e) => {
+    if (document.body.classList.contains('cart-open') && !e.target.closest('#order-panel') && !e.target.closest('#cart-bar')) document.body.classList.remove('cart-open');
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.body.classList.remove('cart-open'); });
 
-    $('form-pedidos').addEventListener('submit', () => {
-        try { localStorage.removeItem(CLAVE_BORRADOR); } catch (e) { /* sin borrador */ }
+  /* ---------- Aviso breve al agregar ---------- */
+  const toast = document.getElementById('toast');
+  let toastTimer;
+  function avisar(texto) {
+    toast.querySelector('span').textContent = texto;
+    toast.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2200);
+  }
+
+  /* ---------- Ficha de detalle del plato ---------- */
+  const sheet = document.getElementById('dlg-plato');
+  const platos = Array.from(document.querySelectorAll('.dish'));
+  const inputDe = (id) => form.querySelector('.qty-val[data-id="' + id + '"]');
+  const ACOMPANA = {
+    Comida: { cats: ['Bebida'], titulo: 'Acompáñalo con una bebida' },
+    Bebida: { cats: ['Comida', 'Golosinas'], titulo: 'Va muy bien con' },
+    Golosinas: { cats: ['Bebida'], titulo: 'Para acompañar' },
+    Piscina: { cats: ['Golosinas', 'Bebida'], titulo: 'Para disfrutar en la piscina' },
+  };
+  let actual = null, cant = 1, enPedido = 0;
+
+  function pintarFicha() {
+    const precio = parseFloat(actual.dataset.precio);
+    document.getElementById('sheet-cant').textContent = cant;
+    document.getElementById('sheet-menos').disabled = cant <= (enPedido ? 0 : 1);
+    document.getElementById('sheet-mas').disabled = cant >= 99;
+    const btn = document.getElementById('sheet-agregar');
+    const texto = btn.querySelector('span');
+    btn.classList.toggle('btn-danger', enPedido > 0 && cant === 0);
+    btn.classList.toggle('btn-primary', !(enPedido > 0 && cant === 0));
+    if (enPedido && cant === 0) texto.textContent = 'Quitar del pedido';
+    else if (enPedido) texto.textContent = 'Actualizar · ' + soles(cant * precio);
+    else texto.textContent = 'Agregar · ' + soles(cant * precio);
+  }
+
+  function pintarSugerencias() {
+    const regla = ACOMPANA[actual.dataset.cat];
+    const caja = document.getElementById('sheet-sugerencias');
+    const lista = document.getElementById('sheet-sug-lista');
+    lista.innerHTML = '';
+    if (!regla) { caja.hidden = true; return; }
+    const candidatos = platos
+      .filter((p) => p !== actual && regla.cats.includes(p.dataset.cat))
+      .sort((a, b) => (b.dataset.popular === 'true') - (a.dataset.popular === 'true'))
+      .slice(0, 3);
+    caja.hidden = candidatos.length === 0;
+    document.getElementById('sheet-sug-titulo').textContent = regla.titulo;
+    candidatos.forEach((p) => {
+      const q = parseInt(inputDe(p.dataset.id).value || '0', 10);
+      const fila = document.createElement('div');
+      fila.className = 'pairing';
+      fila.innerHTML = '<img alt="" src="' + escapar(p.dataset.img) + '">'
+        + '<div class="pairing-info"><strong>' + escapar(p.dataset.nombre) + '</strong><small>'
+        + (q ? '<b>✓ ' + q + ' en tu pedido</b> · ' : '') + soles(parseFloat(p.dataset.precio)) + '</small></div>'
+        + '<button type="button" class="btn btn-sm" aria-label="Agregar ' + escapar(p.dataset.nombre) + '">+ Agregar</button>';
+      fila.querySelector('img').onerror = function () { this.style.visibility = 'hidden'; };
+      fila.querySelector('button').addEventListener('click', () => {
+        const inp = inputDe(p.dataset.id);
+        fijar(inp, parseInt(inp.value || '0', 10) + 1);
+        pintarSugerencias();
+        const listo = lista.children[candidatos.indexOf(p)].querySelector('button');
+        listo.textContent = '✓ Agregado';
+        listo.classList.add('is-done');
+      });
+      lista.appendChild(fila);
     });
+  }
 
-    const selectorCuenta = $("cuenta-destino");
-    function mostrarNombre() {
-        const nueva = selectorCuenta.value === 'nueva';
-        $('caja-nombre').classList.toggle('hidden', !nueva);
-        $('nombre_cuenta').required = nueva && {{ abierta|tojson }};
-    }
-    selectorCuenta.addEventListener('change', () => { mostrarNombre(); if (selectorCuenta.value === 'nueva') $('nombre_cuenta').focus(); });
-    mostrarNombre();
+  function abrirFicha(dish) {
+    actual = dish;
+    enPedido = parseInt(inputDe(dish.dataset.id).value || '0', 10);
+    cant = enPedido || 1;
+    const img = document.getElementById('sheet-img');
+    img.src = dish.querySelector('.dish-media img').src;
+    img.alt = dish.dataset.nombre;
+    document.getElementById('sheet-cat').textContent = dish.dataset.catLabel;
+    document.getElementById('sheet-nombre').textContent = dish.dataset.nombre;
+    document.getElementById('sheet-precio').textContent = soles(parseFloat(dish.dataset.precio));
+    const desc = document.getElementById('sheet-desc');
+    desc.textContent = dish.dataset.desc || 'Pregúntale a tu mesero por los detalles de este producto.';
+    desc.classList.toggle('muted', !dish.dataset.desc);
+    document.getElementById('sheet-popular').hidden = dish.dataset.popular !== 'true';
+    const enPed = document.getElementById('sheet-en-pedido');
+    enPed.hidden = !enPedido;
+    enPed.querySelector('span').textContent = 'Ya tienes ' + enPedido + ' en tu pedido. Cambia la cantidad abajo.';
+    pintarFicha();
+    pintarSugerencias();
+    sheet.showModal();
+    document.getElementById('sheet-agregar').focus();
+  }
 
-    filtrar('todas');
-    cargarBorrador();
-    pintar();
+  document.querySelector('.carta-layout').addEventListener('click', (e) => {
+    if (e.target.closest('.dish-photo-btn')) return;
+    const disparador = e.target.closest('[data-ver]');
+    if (disparador) abrirFicha(disparador.closest('.dish'));
+  });
+  document.getElementById('sheet-menos').addEventListener('click', () => { cant = Math.max(enPedido ? 0 : 1, cant - 1); pintarFicha(); });
+  document.getElementById('sheet-mas').addEventListener('click', () => { cant = Math.min(99, cant + 1); pintarFicha(); });
+  document.getElementById('sheet-agregar').addEventListener('click', () => {
+    fijar(inputDe(actual.dataset.id), cant);
+    sheet.close();
+    const nombre = actual.dataset.nombre;
+    if (cant === 0) avisar(nombre + ' se quitó de tu pedido');
+    else if (enPedido) avisar('Ahora llevas ' + cant + ' × ' + nombre);
+    else avisar(cant + ' × ' + nombre + ' agregado a tu pedido');
+  });
+
+  /* Cambiar foto (solo administración) */
+  const dlgFoto = document.getElementById('dlg-foto');
+  if (dlgFoto) document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-foto]');
+    if (!b) return;
+    document.getElementById('form-foto').action = b.dataset.foto;
+    document.getElementById('dlg-foto-nombre').textContent = b.dataset.nombre;
+    dlgFoto.showModal();
+  });
+})();
 </script>
-</body>
-</html>
+{% endblock %}

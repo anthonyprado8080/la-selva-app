@@ -1,5 +1,4 @@
 from app import app, db, Mesa, Mesero, Plato
-from ruleta import PremioRuleta, PREMIOS_INICIALES
 from werkzeug.security import generate_password_hash
 
 with app.app_context():
@@ -24,11 +23,7 @@ with app.app_context():
         Plato(nombre="Jarra de Cocona", descripcion="Refrescante jugo natural de cocona helada.", precio=15.00, categoria="Bebida", imagen="https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=300&q=80"),
         Plato(nombre="Refresco de Camu Camu", descripcion="Poderoso antioxidante natural súper helado.", precio=12.00, categoria="Bebida", imagen="https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=300&q=80")
     ]
-    
-    db.session.bulk_save_objects(platos_iniciales)
 
-    print("Creando premios de la Ruleta de la Suerte...")
-    for texto, color, peso in PREMIOS_INICIALES:
-        db.session.add(PremioRuleta(texto=texto, color=color, peso=peso))
+    db.session.bulk_save_objects(platos_iniciales)
     db.session.commit()
     print("¡Base de datos lista! Se crearon las mesas y el menú fotográfico.")

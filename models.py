@@ -1,13 +1,4 @@
-"""Modelos principales de La Selva del Prado (mesas, meseros, carta y pedidos).
-
-Las CheckConstraint hacen que la base de datos rechace por sí misma los datos
-imposibles (precios en cero, cantidades negativas, cobros que no cubren el
-total). SQLite solo las crea con la tabla: se aplican a una base nueva
-(setup_db.py), no a una instance/database.db que ya existía.
-
-Cuentas separadas: una mesa puede tener varios pedidos 'Pendiente' a la vez,
-uno por persona (nombre_cuenta). Cada uno se cobra y se imprime por separado.
-"""
+"""Modelos principales de La Selva del Prado (mesas, meseros, carta, pedidos y cierres)."""
 from sqlalchemy import inspect, text
 
 from extensions import db, obtener_hora_peru
@@ -20,7 +11,6 @@ class Mesero(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(60), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
-    # Un mesero que deja de trabajar se desactiva: sus pedidos conservan quién los atendió
     activo = db.Column(db.Boolean, nullable=False, default=True)
     fecha_creacion = db.Column(db.DateTime, default=obtener_hora_peru)
 
@@ -30,6 +20,7 @@ class Mesa(db.Model):
     numero = db.Column(db.Integer, unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     pedidos = db.relationship('Pedido', backref='mesa_asignada', lazy=True)
+
 
 class Plato(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -44,6 +35,7 @@ class Plato(db.Model):
         db.CheckConstraint('precio > 0', name='ck_plato_precio'),
     )
 
+
 class Pedido(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     mesa_id = db.Column(db.Integer, db.ForeignKey('mesa.id'), nullable=False)
@@ -53,7 +45,6 @@ class Pedido(db.Model):
     metodo_pago = db.Column(db.String(50), nullable=True)
     monto_recibido = db.Column(db.Float, default=0.0)
     vuelto = db.Column(db.Float, default=0.0)
-    # Nombre de la persona que paga esta cuenta (Ana, Luis...). Vacío = cuenta general de la mesa
     nombre_cuenta = db.Column(db.String(LARGO_NOMBRE_CUENTA), nullable=True)
     mesero_id = db.Column(db.Integer, db.ForeignKey('mesero.id'), nullable=True)
     detalles = db.relationship('DetallePedido', backref='pedido', lazy=True)
@@ -65,9 +56,9 @@ class Pedido(db.Model):
 
     __table_args__ = (
         db.CheckConstraint("estado IN ('Pendiente', 'Pagado', 'Archivado')", name='ck_pedido_estado'),
-        # Un pedido cobrado debe haber recibido al menos su total (vuelto >= 0)
         db.CheckConstraint("estado = 'Pendiente' OR monto_recibido >= total", name='ck_pedido_monto'),
     )
+
 
 class DetallePedido(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -84,19 +75,32 @@ class DetallePedido(db.Model):
     )
 
 
-def actualizar_esquema():
-    """Agrega a una base existente las columnas nuevas de pedido.
+class CierreCaja(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    fecha_cierre = db.Column(db.DateTime, default=obtener_hora_peru, nullable=False)
+    cantidad_tickets = db.Column(db.Integer, nullable=False, default=0)
+    total_general = db.Column(db.Float, nullable=False, default=0.0)
+    total_efectivo = db.Column(db.Float, nullable=False, default=0.0)
+    total_yape_plin = db.Column(db.Float, nullable=False, default=0.0)
+    total_tarjeta = db.Column(db.Float, nullable=False, default=0.0)
 
-    db.create_all() crea las tablas que faltan (como mesero), pero no agrega
-    columnas a tablas que ya existen. Solo se agregan columnas que admiten
-    vacío: no se borra ni se modifica ningún dato.
-    """
-    columnas = {c['name'] for c in inspect(db.engine).get_columns('pedido')}
-    nuevas = {
+
+def actualizar_esquema():
+    """Agrega a una base existente las columnas nuevas sin borrar datos."""
+    inspector = inspect(db.engine)
+    columnas_pedido = {c['name'] for c in inspector.get_columns('pedido')}
+    nuevas_pedido = {
+        'metodo_pago': 'VARCHAR(50)',
+        'monto_recibido': 'FLOAT DEFAULT 0.0',
+        'vuelto': 'FLOAT DEFAULT 0.0',
         'nombre_cuenta': f'VARCHAR({LARGO_NOMBRE_CUENTA})',
         'mesero_id': 'INTEGER REFERENCES mesero (id)',
     }
+    columnas_plato = {c['name'] for c in inspector.get_columns('plato')}
+
     with db.engine.begin() as conexion:
-        for nombre, tipo in nuevas.items():
-            if nombre not in columnas:
+        for nombre, tipo in nuevas_pedido.items():
+            if nombre not in columnas_pedido:
                 conexion.execute(text(f'ALTER TABLE pedido ADD COLUMN {nombre} {tipo}'))
+        if 'disponible' not in columnas_plato:
+            conexion.execute(text('ALTER TABLE plato ADD COLUMN disponible BOOLEAN DEFAULT 1'))

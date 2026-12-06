@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{#- Diseño compartido por las pantallas de ingreso (mesa, mesero, administración). -#}
+{% block page_class %}page-flush{% endblock %}
+{% block footer %}{% endblock %}
+{% block flashes %}{% endblock %}
+
+{% block content %}
+<div class="auth">
+  <aside class="auth-aside">
+    <div>
+      {% with logo_class='brand-logo' %}{% include "_logo.html" %}{% endwith %}
+    </div>
+    <div>
+      <span class="eyebrow">{% block aside_eyebrow %}{% endblock %}</span>
+      <h2>{% block aside_title %}{% endblock %}</h2>
+      <p>{% block aside_text %}{% endblock %}</p>
+    </div>
+    <ul class="auth-tips">{% block aside_tips %}{% endblock %}</ul>
+  </aside>
+
+  <section class="auth-main">
+    <div class="auth-panel fade-in">
+      <a href="{{ url_for('home') }}" class="auth-back">{{ icon('arrow-left') }} Volver al inicio</a>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack" role="alert">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'err' if category == 'error' else ('ok' if category == 'success' else 'info') }}">
+                {{ icon('alert' if category == 'error' else 'info') }}<span>{{ message }}</span>
+                <button type="button" class="alert-close" aria-label="Cerrar aviso">{{ icon('x') }}</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      <span class="eyebrow">{% block eyebrow %}{% endblock %}</span>
+      <h1 class="page-title">{% block heading %}{% endblock %}</h1>
+      <p class="page-desc">{% block lead %}{% endblock %}</p>
+      {% block form %}{% endblock %}
+    </div>
+  </section>
+</div>
+{% endblock %}

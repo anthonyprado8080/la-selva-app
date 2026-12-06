@@ -1,41 +1,32 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acceso Admin - La Selva del Prado</title>
-    {% include '_theme.html' %}
-    <style>
-        .candado { transition: transform .3s cubic-bezier(.3,1.6,.5,1), background-color .3s; }
-        .tarjeta:focus-within .candado { transform: rotate(-8deg) scale(1.08); background-color: #c98a3c; color: #07150f; }
-    </style>
-</head>
-<body class="selva-bg min-h-screen text-hueso font-sans antialiased overflow-x-hidden flex items-center justify-center p-4">
-    <div class="fixed -right-24 -bottom-32 w-[30rem] h-[30rem] rounded-full bg-ambar-500/20 blur-3xl" aria-hidden="true"></div>
-    <div class="fixed -left-24 -top-24 w-[26rem] h-[26rem] rounded-full bg-esmeralda-700/30 blur-3xl" aria-hidden="true"></div>
+{% extends "auth_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Administración · La Selva del Prado{% endblock %}
 
-    <main class="tarjeta glass entrada relative w-full max-w-sm rounded-[2rem] p-8 shadow-alta text-center">
-        <span class="candado inline-grid place-items-center w-16 h-16 rounded-2xl bg-white/10 text-ambar-300 text-2xl"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
-        <p class="mt-5 text-xs font-semibold tracking-[.3em] uppercase text-ambar-300">Administración</p>
-        <h1 class="font-display text-5xl mt-2">Panel de Control</h1>
-        <p class="mt-3 text-sm text-selva-200">Solo para el administrador: los meseros y clientes no tienen acceso.</p>
+{% block aside_eyebrow %}Caja y gestión{% endblock %}
+{% block aside_title %}El control del negocio, al día{% endblock %}
+{% block aside_text %}Cobra cuentas, emite boletas, mantén la carta actualizada y cierra la caja de cada turno.{% endblock %}
+{% block aside_tips %}
+  <li>{{ icon('receipt') }}<span>Cobro en efectivo, Yape/Plin o tarjeta, con cálculo de vuelto.</span></li>
+  <li>{{ icon('book-open') }}<span>Precios, fotos y disponibilidad de la carta.</span></li>
+  <li>{{ icon('chart') }}<span>Ventas del turno, exportación y cierres de caja.</span></li>
+{% endblock %}
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% for category, message in messages %}
-                <p role="alert" class="mt-5 rounded-2xl bg-alerta/90 text-white text-sm font-semibold px-4 py-3">{{ message }}</p>
-            {% endfor %}
-        {% endwith %}
+{% block eyebrow %}{{ icon('shield') }} Acceso restringido{% endblock %}
+{% block heading %}Caja y gestión{% endblock %}
+{% block lead %}Ingresa la contraseña de administración para continuar.{% endblock %}
 
-        <form action="{{ url_for('admin_login', pedido=pedido) }}" method="POST" class="mt-6 space-y-5 text-left">
-            <div>
-                <label for="password" class="block text-sm font-semibold mb-2">Clave maestra</label>
-                <input id="password" type="password" name="password" required autofocus autocomplete="current-password" class="campo campo-oscuro">
-            </div>
-            <button type="submit" class="brillo w-full rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso">
-                Ingresar <i class="fa-solid fa-arrow-right ml-2" aria-hidden="true"></i>
-            </button>
-        </form>
-        <a href="/" class="inline-block mt-6 text-sm text-selva-200 hover:text-ambar-300 transition"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>Volver al inicio</a>
-    </main>
-</body>
-</html>
+{% block form %}
+  {% if pedido %}
+    <div class="alert alert-info mt-2">{{ icon('receipt') }}<span>Al ingresar se abrirá la cuenta <strong>#{{ '%06d'|format(pedido) }}</strong> lista para cobrar.</span></div>
+  {% endif %}
+  <form action="{{ url_for('admin_login', pedido=pedido) }}" method="POST" class="auth-form">
+    <div class="field">
+      <label class="label" for="admin_pass">Contraseña</label>
+      <div class="input-group">
+        <input type="password" id="admin_pass" name="password" class="input" placeholder="••••••••" autocomplete="current-password" required autofocus>
+        <button type="button" class="btn" data-toggle-password="admin_pass" aria-label="Mostrar clave">{{ icon('eye') }}<span data-label>Ver</span></button>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg btn-block">Ingresar {{ icon('arrow-right') }}</button>
+  </form>
+{% endblock %}

@@ -1,68 +1,32 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>¡Pedido Confirmado! - La Selva del Prado</title>
-    {% include '_theme.html' %}
-    <style>
-        .aro { stroke-dasharray: 152; stroke-dashoffset: 152; animation: trazo .8s ease-out forwards; }
-        .aro-oro { stroke-dasharray: 165; stroke-dashoffset: 165; animation: trazo 1s .15s ease-out forwards; }
-        .marca { stroke-dasharray: 40; stroke-dashoffset: 40; animation: trazo .4s .7s ease-out forwards; }
-        @keyframes trazo { to { stroke-dashoffset: 0; } }
-        .latido { animation: latido .5s .75s ease-out; }
-        @keyframes latido { 50% { transform: scale(1.1); } }
-        .cuenta-atras { transform-origin: left; animation: cuentaAtras 10s linear forwards; }
-        @keyframes cuentaAtras { to { transform: scaleX(0); } }
-        @media (prefers-reduced-motion: reduce) { .aro, .aro-oro, .marca { stroke-dashoffset: 0; } .cuenta-atras { animation: cuentaAtras 10s linear forwards !important; animation-duration: 10s !important; } }
-    </style>
-</head>
-<body class="selva-bg min-h-screen text-hueso font-sans antialiased flex items-center justify-center p-4 overflow-x-hidden">
-    <main class="glass entrada w-full max-w-lg rounded-[2rem] p-8 sm:p-10 text-center shadow-alta">
-        <svg class="latido w-28 h-28 mx-auto" viewBox="0 0 60 60" fill="none" aria-hidden="true">
-            <circle class="aro-oro" cx="30" cy="30" r="26.5" stroke="#e8c790" stroke-width="1.2"/>
-            <circle class="aro" cx="30" cy="30" r="24" stroke="#1f9d6b" stroke-width="3"/>
-            <path class="marca" d="M19 31l8 8 15-16" stroke="#6fd8a9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <p class="mt-6 text-xs font-semibold tracking-[.3em] uppercase text-ambar-300">Mesa {{ "%02d"|format(mesa_numero) }}</p>
-        <h1 class="font-display text-5xl sm:text-6xl leading-none mt-3">¡Pedido <em class="text-ambar-300">en marcha!</em></h1>
-        <p class="mt-5 text-selva-200">Tu orden ya está en cocina. En breve te estaremos atendiendo.</p>
-        {% if cuenta_enviada %}
-        <p class="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-2 text-sm"><i class="fa-solid fa-user text-ambar-300" aria-hidden="true"></i>Se sumó a la cuenta de <strong>{{ cuenta_enviada }}</strong></p>
-        {% endif %}
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Pedido enviado · La Selva del Prado{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
 
-        {% if ruleta.disponibles %}
-        <div class="mt-7 rounded-2xl border border-ambar-500/60 bg-ambar-500/10 px-5 py-4">
-            <p class="font-display text-3xl leading-tight"><i class="fa-solid fa-dharmachakra text-ambar-300 mr-1" aria-hidden="true"></i>
-                {% if giros_nuevos %}¡Ganaste {{ giros_nuevos }} {{ 'giro' if giros_nuevos == 1 else 'giros' }}!{% else %}Tienes giros pendientes{% endif %}
-            </p>
-            <p class="text-sm text-selva-200 mt-1">Te {{ 'queda' if ruleta.disponibles == 1 else 'quedan' }} {{ ruleta.disponibles }} {{ 'giro' if ruleta.disponibles == 1 else 'giros' }} en la Ruleta de la Suerte.</p>
-            <a href="{{ url_for('ruleta.vista') }}" class="brillo block mt-4 rounded-2xl bg-esmeralda-700 text-white font-bold py-4 ring-2 ring-ambar-300 hover:bg-esmeralda-500 focus:outline-none focus-visible:ring-4"><i class="fa-solid fa-dharmachakra mr-2" aria-hidden="true"></i>Girar la ruleta</a>
-        </div>
-        {% else %}
-        <p class="mt-5 text-sm text-selva-200"><i class="fa-solid fa-dharmachakra text-ambar-300 mr-1" aria-hidden="true"></i>Cada plato de comida que pidas te da 1 giro en la Ruleta de la Suerte.</p>
-        {% endif %}
+{% block content %}
+<div class="card fade-in">
+  <div class="thanks">
+    <div class="thanks-check">{{ icon('check') }}</div>
+    <span class="badge badge-ok">Mesa {{ mesa_numero }}</span>
+    <h1 class="page-title">¡Pedido enviado a cocina!</h1>
+    <p class="page-desc" style="margin-inline:auto;">
+      Quedó registrado en la cuenta <strong>{{ cuenta_enviada or 'Cuenta general' }}</strong>.
+    </p>
 
-        {% set es_personal = rol in ('mesero', 'admin') %}
-        <div class="mt-8 grid gap-3">
-            {% if es_personal %}
-            <a href="{{ url_for('panel_mesero') }}" class="brillo rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso"><i class="fa-solid fa-table-list mr-2" aria-hidden="true"></i>Volver al panel del mesero</a>
-            <a href="/carta" class="rounded-2xl border border-white/25 font-semibold py-4 hover:bg-white/10 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-ambar-300"><i class="fa-solid fa-utensils mr-2" aria-hidden="true"></i>Pedir algo más en esta mesa</a>
-            {% else %}
-            <a href="/carta" class="brillo rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso"><i class="fa-solid fa-utensils mr-2" aria-hidden="true"></i>Pedir algo más</a>
-            <a href="/logout" class="rounded-2xl border border-white/25 font-semibold py-4 hover:bg-white/10 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-ambar-300"><i class="fa-solid fa-right-from-bracket mr-2" aria-hidden="true"></i>Cerrar sesión de la mesa</a>
-            {% endif %}
-        </div>
+    <ul class="next-steps">
+      <li>{{ icon('chef-hat') }}<span>Tu pedido ya llegó a cocina. Un mesero lo llevará a tu mesa en cuanto esté listo.</span></li>
+      <li>{{ icon('plus') }}<span>¿Se te antojó algo más? Puedes seguir pidiendo: se suma a la misma cuenta.</span></li>
+      <li>{{ icon('wallet') }}<span>Al terminar, paga en caja con efectivo, Yape/Plin o tarjeta.</span></li>
+    </ul>
 
-        {% if not ruleta.disponibles %}{# con giros pendientes no se redirige: el cliente decide cuándo girar #}
-        <div class="mt-7 h-1 rounded-full bg-white/10 overflow-hidden" aria-hidden="true"><div class="cuenta-atras h-full bg-esmeralda-500"></div></div>
-        <p class="mt-2 text-xs text-selva-200/80">Volverás {{ 'a tu panel' if es_personal else 'a la carta' }} en unos segundos.</p>
-        {% endif %}
-    </main>
-    {% if not ruleta.disponibles %}
-    <script>
-        setTimeout(() => { location.href = {{ (url_for('panel_mesero') if es_personal else '/carta')|tojson }}; }, 10000);
-    </script>
-    {% endif %}
-</body>
-</html>
+    <div class="stack">
+      <a href="{{ url_for('ver_carta') }}" class="btn btn-primary btn-lg btn-block">{{ icon('book-open') }} Seguir pidiendo</a>
+      {% if rol in ('mesero', 'admin') %}
+        <a href="{{ url_for('logout') if rol == 'mesero' else url_for('panel_mesero') }}" class="btn btn-block">{{ icon('grid') }} Volver al salón</a>
+      {% else %}
+        <a href="{{ url_for('ver_carta') }}#mesa-cuenta-title" class="btn btn-block">{{ icon('receipt') }} Ver la cuenta de la mesa</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

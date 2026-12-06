@@ -1,0 +1,118 @@
+{% from "_icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f281e">
+  <meta name="description" content="La Selva del Prado — restaurante y recreo campestre. Carta digital, pedidos por mesa y caja.">
+  <title>{% block title %}La Selva del Prado{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f281e'/%3E%3Cpath d='M32 10c6 0 9 3 10 7 5 1 7 5 6 9-1 5-6 7-11 5-2 2-8 2-10 0-5 2-10 0-11-5-1-4 1-8 6-9 1-4 4-7 10-7Z' fill='%233d8c64'/%3E%3Cpath d='M32 48V28' stroke='%23e8c790' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@400;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/selva.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+  {% set ep = request.endpoint %}
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="{{ url_for('home') }}" class="brand" aria-label="La Selva del Prado — inicio">
+        {% with logo_class='brand-logo' %}{% include "_logo.html" %}{% endwith %}
+        <span class="brand-name">
+          <strong>La Selva del Prado</strong>
+          <span>Restaurante &amp; Recreo</span>
+        </span>
+      </a>
+
+      {% if rol %}
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir menú">{{ icon('menu') }}</button>
+        <nav id="site-nav" class="site-nav" aria-label="Navegación principal">
+          {% if session.get('mesa_id') %}
+            <a class="nav-link" href="{{ url_for('ver_carta') }}" {% if ep in ('ver_carta', 'gracias') %}aria-current="page"{% endif %}>
+              {{ icon('book-open') }} Carta · Mesa {{ session.get('mesa_numero') }}
+            </a>
+          {% endif %}
+          {% if rol in ('mesero', 'admin') %}
+            <a class="nav-link" href="{{ url_for('panel_mesero') }}" {% if ep in ('panel_mesero', 'separar_cuenta') %}aria-current="page"{% endif %}>
+              {{ icon('grid') }} Salón
+            </a>
+          {% endif %}
+          {% if rol == 'admin' %}
+            <a class="nav-link" href="{{ url_for('admin_dashboard') }}" {% if ep in ('admin_dashboard', 'ver_boleta') %}aria-current="page"{% endif %}>
+              {{ icon('wallet') }} Caja y gestión
+            </a>
+          {% endif %}
+
+          <span class="nav-sep" aria-hidden="true"></span>
+          <div class="nav-user">
+            {% if rol == 'admin' %}
+              <span class="avatar avatar-sm avatar-dark">{{ icon('shield') }}</span>
+              <span class="nav-user-text"><strong>Administración</strong><span>Caja y gestión</span></span>
+              <a class="nav-logout" href="{{ url_for('admin_logout') }}" title="Cerrar sesión de administración" aria-label="Cerrar sesión de administración">{{ icon('log-out') }}</a>
+            {% elif rol == 'mesero' %}
+              <span class="avatar avatar-sm avatar-dark">{{ mesero_nombre|inicial }}</span>
+              <span class="nav-user-text"><strong>{{ mesero_nombre }}</strong><span>Mesero en turno</span></span>
+              <a class="nav-logout" href="{{ url_for('logout_mesero') }}" title="Terminar mi turno" aria-label="Terminar mi turno">{{ icon('log-out') }}</a>
+            {% else %}
+              <span class="avatar avatar-sm avatar-dark">{{ icon('user') }}</span>
+              <span class="nav-user-text"><strong>Mesa {{ session.get('mesa_numero') }}</strong><span>Comensal</span></span>
+              <a class="nav-logout" href="{{ url_for('logout') }}" title="Salir de la mesa" aria-label="Salir de la mesa">{{ icon('log-out') }}</a>
+            {% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    </div>
+  </header>
+
+  <main id="contenido" class="page {% block page_class %}{% endblock %}">
+    {% block flashes %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            {% set tipo = 'err' if category == 'error' else ('ok' if category == 'success' else 'info') %}
+            <div class="alert alert-{{ tipo }}">
+              {{ icon('alert' if tipo == 'err' else ('check' if tipo == 'ok' else 'info')) }}
+              <span>{{ message }}</span>
+              <button type="button" class="alert-close" aria-label="Cerrar aviso">{{ icon('x') }}</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% endblock %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block footer %}
+  <footer class="site-footer">
+    <div class="container">
+      <span>&copy; La Selva del Prado &middot; Restaurante &amp; recreo campestre</span>
+      <span>Carta digital, salón y caja</span>
+    </div>
+  </footer>
+  {% endblock %}
+
+  <dialog class="modal" id="dlg-confirmar" aria-labelledby="dlg-confirmar-titulo">
+    <div class="modal-head">
+      <div>
+        <div class="modal-icon">{{ icon('alert') }}</div>
+        <h2 id="dlg-confirmar-titulo" data-confirm-title>¿Confirmar esta acción?</h2>
+      </div>
+    </div>
+    <div class="modal-body"><p class="muted" data-confirm-text></p></div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close-dialog>Cancelar</button>
+      <button type="button" class="btn btn-primary" data-confirm-accept>Sí, continuar</button>
+    </div>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='js/selva.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

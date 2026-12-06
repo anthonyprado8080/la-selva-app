@@ -1,0 +1,166 @@
+/* La Selva del Prado — comportamiento compartido por todas las páginas. */
+(function () {
+  'use strict';
+
+  /* Menú del encabezado en pantallas pequeñas */
+  const toggle = document.querySelector('.nav-toggle');
+  const nav = document.getElementById('site-nav');
+  if (toggle && nav) {
+    toggle.addEventListener('click', () => {
+      const abierto = nav.classList.toggle('is-open');
+      toggle.setAttribute('aria-expanded', String(abierto));
+    });
+  }
+
+  /* Mostrar / ocultar contraseñas */
+  document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.togglePassword);
+      if (!input) return;
+      const mostrar = input.type === 'password';
+      input.type = mostrar ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', String(mostrar));
+      btn.setAttribute('aria-label', mostrar ? 'Ocultar clave' : 'Mostrar clave');
+      const texto = btn.querySelector('[data-label]');
+      if (texto) texto.textContent = mostrar ? 'Ocultar' : 'Ver';
+    });
+  });
+
+  /* Avisos: se pueden cerrar; los de éxito se van solos */
+  function cerrarAviso(aviso) {
+    aviso.classList.add('is-leaving');
+    setTimeout(() => aviso.remove(), 250);
+  }
+  document.querySelectorAll('.alert').forEach((aviso) => {
+    const cerrar = aviso.querySelector('.alert-close');
+    if (cerrar) cerrar.addEventListener('click', () => cerrarAviso(aviso));
+    if (aviso.classList.contains('alert-ok')) setTimeout(() => cerrarAviso(aviso), 7000);
+  });
+
+  /* Diálogos: [data-open-dialog="id"] y [data-close-dialog] */
+  document.addEventListener('click', (e) => {
+    const abrir = e.target.closest('[data-open-dialog]');
+    if (abrir) {
+      const dlg = document.getElementById(abrir.dataset.openDialog);
+      if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+    }
+    const cerrar = e.target.closest('[data-close-dialog]');
+    if (cerrar) {
+      const dlg = cerrar.closest('dialog');
+      if (dlg) dlg.close();
+    }
+  });
+  document.querySelectorAll('dialog.modal').forEach((dlg) => {
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  });
+
+  /* Confirmación antes de acciones delicadas.
+     Se declara en el botón o en el formulario: data-confirm="mensaje"
+     y opcionalmente data-confirm-title y data-confirm-accept. */
+  const dlgConfirm = document.getElementById('dlg-confirmar');
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    const origen = (e.submitter && e.submitter.dataset.confirm) ? e.submitter : (form.dataset.confirm ? form : null);
+    if (!origen || form.dataset.confirmado === '1') {
+      delete form.dataset.confirmado;
+      return;
+    }
+    e.preventDefault();
+    if (!dlgConfirm || typeof dlgConfirm.showModal !== 'function') {
+      if (window.confirm(origen.dataset.confirm)) { form.dataset.confirmado = '1'; form.requestSubmit(e.submitter || undefined); }
+      return;
+    }
+    dlgConfirm.querySelector('[data-confirm-title]').textContent = origen.dataset.confirmTitle || '¿Confirmar esta acción?';
+    dlgConfirm.querySelector('[data-confirm-text]').textContent = origen.dataset.confirm;
+    const aceptar = dlgConfirm.querySelector('[data-confirm-accept]');
+    aceptar.textContent = origen.dataset.confirmAccept || 'Sí, continuar';
+    const submitter = e.submitter;
+    aceptar.onclick = () => {
+      dlgConfirm.close();
+      form.dataset.confirmado = '1';
+      if (submitter) form.requestSubmit(submitter); else form.requestSubmit();
+    };
+    dlgConfirm.showModal();
+  }, true);
+
+  /* Sincronización en vivo del salón (paneles de meseros y caja).
+     Si cambia algo, la página se recarga sola salvo que el usuario esté escribiendo. */
+  const vivo = document.querySelector('[data-live-url]');
+  if (vivo) {
+    const url = vivo.dataset.liveUrl;
+    const banner = document.getElementById('sync-banner');
+    const estado = vivo.querySelector('[data-live-text]');
+    let firma = null;
+
+    const sonar = () => {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.36);
+      } catch (err) { /* sin audio disponible */ }
+    };
+
+    const ocupado = () => {
+      const activo = document.activeElement;
+      const escribiendo = activo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activo.tagName);
+      const dialogoAbierto = document.querySelector('dialog[open]');
+      const renombrando = document.querySelector('details.rename[open]');
+      return escribiendo || dialogoAbierto || renombrando;
+    };
+
+    const revisar = async () => {
+      try {
+        const resp = await fetch(url, { cache: 'no-store', headers: { 'Accept': 'application/json' } });
+        if (!resp.ok) throw new Error(resp.status);
+        const data = await resp.json();
+        vivo.classList.remove('is-offline');
+        if (estado) estado.textContent = 'En vivo';
+        if (firma === null) { firma = data.firma; return; }
+        if (data.firma !== firma) {
+          firma = data.firma;
+          sonar();
+          if (ocupado()) { if (banner) banner.classList.add('is-visible'); }
+          else setTimeout(() => location.reload(), 450);
+        }
+      } catch (err) {
+        vivo.classList.add('is-offline');
+        if (estado) estado.textContent = 'Sin conexión';
+      }
+    };
+    revisar();
+    setInterval(revisar, 8000);
+  }
+
+  /* Pestañas accesibles con recuerdo en la URL (#pestaña) */
+  document.querySelectorAll('[data-tabs]').forEach((grupo) => {
+    const tabs = Array.from(grupo.querySelectorAll('[role="tab"]'));
+    const activar = (tab, enfocar) => {
+      tabs.forEach((t) => {
+        const sel = t === tab;
+        t.setAttribute('aria-selected', String(sel));
+        t.tabIndex = sel ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute('aria-controls'));
+        if (panel) panel.hidden = !sel;
+      });
+      if (enfocar) tab.focus();
+      history.replaceState(null, '', '#' + tab.dataset.hash);
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => activar(tab));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') activar(tabs[(i + 1) % tabs.length], true);
+        if (e.key === 'ArrowLeft') activar(tabs[(i - 1 + tabs.length) % tabs.length], true);
+      });
+    });
+    const inicial = tabs.find((t) => '#' + t.dataset.hash === location.hash)
+      || tabs.find((t) => t.dataset.default === 'true') || tabs[0];
+    if (inicial) activar(inicial);
+  });
+})();

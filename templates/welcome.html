@@ -1,95 +1,100 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bienvenidos - La Selva del Prado</title>
-    {% include '_theme.html' %}
-    <style>
-        .aparece { animation: aparece 1.4s ease-out backwards; }
-        @keyframes aparece { from { opacity: 0; filter: blur(8px); } }
-        .acceso { transition: transform .3s, border-color .3s, box-shadow .3s; }
-        .acceso:hover { transform: translateY(-4px); box-shadow: 0 28px 50px -26px rgba(0,0,0,.85); }
-        .acceso:hover .icono-rol { transform: scale(1.08) rotate(-4deg); }
-        .icono-rol { transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
-    </style>
-</head>
-<body class="selva-bg min-h-screen text-hueso font-sans antialiased overflow-x-hidden">
-    {% macro hoja(clases, giro, demora) %}
-    <div class="hoja hoja-mece aparece {{ clases }}" style="--giro: {{ giro }}deg; animation-delay: {{ demora }}s, {{ demora }}s; animation-name: mecer, aparece; animation-duration: 12s, 1.6s; animation-iteration-count: infinite, 1; animation-direction: alternate, normal;" aria-hidden="true">
-        <svg viewBox="0 0 100 240"><path d="M50 238V8M50 8C12 46 3 112 17 162c7 26 21 48 33 66 12-18 26-40 33-66C97 112 88 46 50 8Z"/><path d="M50 58C40 50 32 47 23 48M50 58c10-8 18-11 27-10M50 92C36 80 24 76 11 79M50 92c14-12 26-16 39-13M50 128C36 116 23 112 9 116M50 128c14-12 27-16 41-12M50 164c-12-10-22-14-34-12M50 164c12-10 22-14 34-12"/></svg>
-    </div>
-    {% endmacro %}
-    {{ hoja('w-72 h-[34rem] -left-16 -bottom-24 opacity-40', -14, 0) }}
-    {{ hoja('w-52 h-96 left-32 -bottom-32 opacity-25', 12, 0.3) }}
-    {{ hoja('w-80 h-[38rem] -right-20 -top-28 text-ambar-500 opacity-30', 168, 0.15) }}
-    {{ hoja('w-48 h-96 right-48 -top-40 opacity-25', 196, 0.45) }}
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}La Selva del Prado · Restaurante &amp; recreo campestre{% endblock %}
+{% block page_class %}page-flush{% endblock %}
 
-    {% set accesos = [
-        ('cliente', '1', 'Cliente', 'Comensal en una mesa', 'fa-utensils', 'bg-esmeralda-700', 'border-esmeralda-300/50', url_for('login_mesa'), 'Abrir mi mesa', 'Necesitas la clave de tu mesa.'),
-        ('mesero', '2', 'Mesero', 'Atención en salón', 'fa-clipboard-list', 'bg-selva-600', 'border-selva-200/50', url_for('login_mesero'), 'Ingresar como mesero', 'Con tu nombre y la clave que te dio el administrador.'),
-        ('admin', '3', 'Administrador', 'Caja y gestión', 'fa-lock', 'bg-ambar-700', 'border-ambar-300/60', url_for('admin_login'), 'Ingresar como administrador', 'Con la clave maestra.'),
-    ] %}
+{% block content %}
+<section class="hero">
+  <svg class="hero-leaves" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke="#3a8062" stroke-width="1.1" opacity=".55">
+      <path d="M-40 560C120 470 210 360 250 210"/><path d="M250 210c-60 30-110 90-120 170 70-20 120-80 120-170Z"/>
+      <path d="M200 320c-70 0-130 40-160 100 70 10 130-30 160-100Z"/><path d="M230 260c40-60 110-90 180-80-30 70-100 100-180 80Z"/>
+      <path d="M1240 40c-150 60-240 170-270 320"/><path d="M970 360c70-10 130-70 150-150-80 10-140 70-150 150Z"/>
+      <path d="M1030 240c80 10 140-30 180-90-80-20-150 20-180 90Z"/><path d="M1000 300c-60-50-140-60-200-30 50 60 130 70 200 30Z"/>
+    </g>
+  </svg>
+  <div class="container hero-inner">
+    <div class="fade-in">
+      <span class="eyebrow">{{ icon('leaf') }} Restaurante &amp; recreo campestre</span>
+      <h1 class="hero-title">Sabores de la Amazonía, <em>servidos en tu mesa</em></h1>
+      <p class="hero-lead">
+        Mira la carta desde tu celular, arma tu pedido y envíalo directo a cocina.
+        Nosotros lo llevamos a tu mesa; pagas al final en caja.
+      </p>
+      <div class="hero-actions">
+        <a href="{{ url_for('login_mesa') }}" class="btn btn-accent btn-lg">{{ icon('utensils') }} Pedir desde mi mesa</a>
+        <a href="#personal" class="btn btn-on-dark btn-lg">Soy del personal</a>
+      </div>
 
-    <main class="relative z-10 min-h-screen max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 flex flex-col">
-        <header class="text-center">
-            <div class="entrada">{% with logo_class='w-20 h-20 mx-auto' %}{% include '_logo.html' %}{% endwith %}</div>
-            <p class="entrada mt-5 text-ambar-300 text-xs sm:text-sm font-semibold tracking-[.4em] uppercase" style="animation-delay:.1s">Recreo Turístico</p>
-            <h1 class="entrada font-display font-medium text-5xl sm:text-7xl lg:text-8xl leading-[.92] tracking-tight mt-3" style="animation-delay:.2s">La Selva <em class="text-ambar-300">del Prado</em></h1>
-            <p class="entrada mt-5 text-lg text-selva-200 max-w-xl mx-auto" style="animation-delay:.3s">Elige cómo vas a ingresar. Cada acceso muestra solo lo que ese rol puede hacer.</p>
-        </header>
-
-        {% if rol %}
-        <div class="entrada mt-8 mx-auto glass rounded-2xl px-5 py-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm" style="animation-delay:.35s">
-            <span><i class="fa-solid fa-circle-user text-ambar-300 mr-2" aria-hidden="true"></i>Sesión activa: <strong>{{ nombre_rol }}{% if rol == 'mesero' and mesero_nombre %} · {{ mesero_nombre }}{% endif %}</strong></span>
-            {% if rol == 'admin' %}<a href="{{ url_for('admin_dashboard') }}" class="font-bold text-ambar-300 hover:underline">Ir a Administración</a>
-            {% elif rol == 'mesero' %}<a href="{{ url_for('panel_mesero') }}" class="font-bold text-ambar-300 hover:underline">Ir a mi panel</a>
-            {% else %}<a href="{{ url_for('ver_carta') }}" class="font-bold text-ambar-300 hover:underline">Volver a la carta</a>{% endif %}
+      {% if rol %}
+        <div class="hero-session">
+          {% if rol == 'admin' %}
+            <span>Sesión abierta: <strong>Administración</strong></span>
+            <a href="{{ url_for('admin_dashboard') }}">Ir a caja {{ icon('arrow-right') }}</a>
+          {% elif rol == 'mesero' %}
+            <span>Sesión abierta: <strong>{{ mesero_nombre }}</strong></span>
+            <a href="{{ url_for('panel_mesero') }}">Ir al salón {{ icon('arrow-right') }}</a>
+          {% else %}
+            <span>Estás en la <strong>Mesa {{ session.get('mesa_numero') }}</strong></span>
+            <a href="{{ url_for('ver_carta') }}">Volver a la carta {{ icon('arrow-right') }}</a>
+          {% endif %}
         </div>
-        {% endif %}
+      {% endif %}
+    </div>
 
-        <section aria-label="Accesos" class="grid gap-5 lg:grid-cols-3 mt-10">
-            {% for clave, numero, titulo, subtitulo, icono, fondo, borde, destino, boton, requisito in accesos %}
-            {% set p = permisos[clave] %}
-            <article class="acceso entrada glass rounded-[1.75rem] p-6 flex flex-col border {{ borde }}" style="animation-delay: {{ 0.4 + loop.index0 * 0.1 }}s" aria-labelledby="acceso-{{ clave }}">
-                <div class="flex items-center gap-4">
-                    <span class="icono-rol relative w-14 h-14 shrink-0 rounded-2xl {{ fondo }} grid place-items-center text-xl"><i class="fa-solid {{ icono }}" aria-hidden="true"></i>
-                        <span class="absolute -top-2 -left-2 w-7 h-7 rounded-full bg-hueso text-selva-950 text-sm font-extrabold grid place-items-center">{{ numero }}</span>
-                    </span>
-                    <div>
-                        <h2 id="acceso-{{ clave }}" class="font-display text-3xl font-semibold leading-none">{{ titulo }}</h2>
-                        <p class="text-sm text-selva-200 mt-1">{{ subtitulo }}</p>
-                    </div>
-                </div>
+    <aside class="steps-card fade-in" style="animation-delay:.1s">
+      <h2>Así de fácil</h2>
+      <ol class="steps">
+        <li><div><strong>Elige tu mesa</strong><span>Ingresa el número y la clave que figura en la tarjeta de tu mesa.</span></div></li>
+        <li><div><strong>Arma tu pedido</strong><span>Agrega platos, bebidas o la entrada a piscina. Cada persona puede tener su propia cuenta.</span></div></li>
+        <li><div><strong>Lo llevamos a tu mesa</strong><span>Tu pedido llega a cocina al instante. Puedes seguir pidiendo cuando quieras.</span></div></li>
+        <li><div><strong>Pagas al final</strong><span>Acércate a caja: efectivo, Yape/Plin o tarjeta.</span></div></li>
+      </ol>
+    </aside>
+  </div>
+</section>
 
-                <div class="mt-5 space-y-4 text-sm flex-1">
-                    <div>
-                        <p class="text-[11px] font-bold tracking-[.18em] uppercase text-esmeralda-300">Puede</p>
-                        <ul class="mt-2 space-y-1.5">
-                            {% for item in p.puede %}<li class="flex gap-2"><i class="fa-solid fa-check text-esmeralda-300 mt-0.5" aria-hidden="true"></i><span>{{ item }}</span></li>{% endfor %}
-                        </ul>
-                    </div>
-                    {% if p.no_puede %}
-                    <div>
-                        <p class="text-[11px] font-bold tracking-[.18em] uppercase text-[#f0a597]">No puede</p>
-                        <ul class="mt-2 space-y-1.5 text-selva-200">
-                            {% for item in p.no_puede %}<li class="flex gap-2"><i class="fa-solid fa-lock text-[#f0a597] mt-0.5" aria-hidden="true"></i><span>{{ item }}</span></li>{% endfor %}
-                        </ul>
-                    </div>
-                    {% else %}
-                    <p class="rounded-xl bg-ambar-500/15 border border-ambar-500/40 px-3 py-2 text-ambar-300"><i class="fa-solid fa-key mr-1.5" aria-hidden="true"></i>Acceso completo al sistema.</p>
-                    {% endif %}
-                </div>
+<div class="container offer">
+  <div class="offer-grid">
+    <div class="offer-item"><span class="offer-icon">{{ icon('utensils') }}</span><div><strong>Platos de la selva</strong><span>Recetas amazónicas y criollas</span></div></div>
+    <div class="offer-item"><span class="offer-icon">{{ icon('cup') }}</span><div><strong>Bebidas naturales</strong><span>Frutas de la región, bien heladas</span></div></div>
+    <div class="offer-item"><span class="offer-icon">{{ icon('candy') }}</span><div><strong>Golosinas y snacks</strong><span>Para picar entre baño y baño</span></div></div>
+    <div class="offer-item"><span class="offer-icon">{{ icon('waves') }}</span><div><strong>Piscina</strong><span>Entradas y servicios del recreo</span></div></div>
+  </div>
+</div>
 
-                <a href="{{ destino }}" class="brillo mt-6 block text-center rounded-2xl {{ 'bg-ambar-500 text-selva-950 hover:bg-ambar-300' if clave == 'admin' else 'bg-hueso text-selva-950 hover:bg-white' }} font-bold py-3.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-ambar-300">{{ boton }} <i class="fa-solid fa-arrow-right ml-1.5" aria-hidden="true"></i></a>
-                <p class="mt-2 text-center text-xs text-selva-200/80">{{ requisito }}</p>
-            </article>
-            {% endfor %}
-        </section>
+<section class="container home-section" id="personal">
+  <div class="home-section-head">
+    <div>
+      <span class="eyebrow">{{ icon('lock') }} Acceso del personal</span>
+      <h2 class="page-title">Herramientas para el equipo</h2>
+      <p class="page-desc">Cada rol entra con su propia clave y solo ve lo que necesita para su trabajo.</p>
+    </div>
+  </div>
 
-        <footer class="entrada mt-auto pt-12 text-center text-sm text-selva-200/80" style="animation-delay:.8s">
-            RUC 10433857009 · Carretera Tingo María-Monzón, Centro Poblado Bella, Tingo María
-        </footer>
-    </main>
-</body>
-</html>
+  <div class="staff-grid">
+    <article class="staff-card">
+      <div class="staff-card-head">
+        <span class="staff-card-icon">{{ icon('clipboard') }}</span>
+        <div><h3>Meseros</h3><p>Atención en salón</p></div>
+      </div>
+      <ul class="check-list">
+        {% for item in permisos['mesero']['puede'] %}<li>{{ icon('check') }}<span>{{ item }}</span></li>{% endfor %}
+      </ul>
+      <a href="{{ url_for('login_mesero') }}" class="btn btn-primary btn-block">Entrar al salón {{ icon('arrow-right') }}</a>
+    </article>
+
+    <article class="staff-card">
+      <div class="staff-card-head">
+        <span class="staff-card-icon">{{ icon('wallet') }}</span>
+        <div><h3>Administración</h3><p>Caja, carta y personal</p></div>
+      </div>
+      <ul class="check-list">
+        {% for item in permisos['admin']['puede'] %}<li>{{ icon('check') }}<span>{{ item }}</span></li>{% endfor %}
+      </ul>
+      <a href="{{ url_for('admin_login') }}" class="btn btn-block">Entrar a caja {{ icon('arrow-right') }}</a>
+    </article>
+  </div>
+</section>
+<div style="height:3rem"></div>
+{% endblock %}

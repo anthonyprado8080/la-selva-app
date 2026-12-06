@@ -1,62 +1,54 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ingreso Mesa - La Selva del Prado</title>
-    {% include '_theme.html' %}
-    <style>
-        .icono-foco:focus-within .icono { color: #e8c790; transform: scale(1.15) rotate(-6deg); }
-        .icono { transition: transform .25s, color .25s; }
-    </style>
-</head>
-<body class="selva-bg min-h-screen text-hueso font-sans antialiased overflow-x-hidden flex items-center justify-center p-4 py-10">
-    <div class="fixed -left-24 -bottom-24 w-[28rem] h-[28rem] rounded-full bg-esmeralda-700/30 blur-3xl" aria-hidden="true"></div>
-    <div class="fixed -right-24 -top-24 w-[26rem] h-[26rem] rounded-full bg-ambar-500/20 blur-3xl" aria-hidden="true"></div>
+{% extends "auth_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Ingresar a mi mesa · La Selva del Prado{% endblock %}
 
-    <main class="glass entrada relative w-full max-w-md rounded-[2rem] p-7 sm:p-9 shadow-alta">
-        <div class="text-center">
-            {% with logo_class='w-16 h-16 mx-auto' %}{% include '_logo.html' %}{% endwith %}
-            <p class="mt-4 text-xs font-semibold tracking-[.3em] uppercase text-ambar-300">La Selva del Prado</p>
-            <h1 class="font-display text-5xl mt-2">Abre tu mesa</h1>
+{% block aside_eyebrow %}Carta digital{% endblock %}
+{% block aside_title %}Pide sin esperar, desde tu mesa{% endblock %}
+{% block aside_text %}Tu pedido llega a cocina en el momento y se suma a la cuenta de tu mesa. Pagas al final, en caja.{% endblock %}
+{% block aside_tips %}
+  <li>{{ icon('key') }}<span>La clave está en la tarjeta de tu mesa.</span></li>
+  <li>{{ icon('users') }}<span>¿Vienen en grupo? Cada persona puede pedir a su propio nombre y pagar por separado.</span></li>
+  <li>{{ icon('bell') }}<span>Si necesitas ayuda, llama a cualquiera de nuestros meseros.</span></li>
+{% endblock %}
+
+{% block eyebrow %}{{ icon('utensils') }} Comensales{% endblock %}
+{% block heading %}Ingresa a tu mesa{% endblock %}
+{% block lead %}Elige el número de tu mesa y escribe su clave para abrir la carta.{% endblock %}
+
+{% block form %}
+  {% if mesas %}
+    <form action="{{ url_for('login_mesa') }}" method="POST" class="auth-form">
+      <fieldset class="field" style="border:0; padding:0; margin:0;">
+        <legend class="label" style="margin-bottom:.5rem;">Número de mesa</legend>
+        <div class="tile-grid">
+          {% for m in mesas %}
+            <label class="tile">
+              <input type="radio" name="numero_mesa" value="{{ m.numero }}" required {% if mesas|length == 1 %}checked{% endif %}>
+              <span class="tile-box"><small>Mesa</small><strong>{{ m.numero }}</strong></span>
+            </label>
+          {% endfor %}
         </div>
+      </fieldset>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% for category, message in messages %}
-                <p role="alert" class="mt-5 rounded-2xl bg-alerta/90 text-white text-sm font-semibold px-4 py-3"><i class="fa-solid fa-circle-exclamation mr-2" aria-hidden="true"></i>{{ message }}</p>
-            {% endfor %}
-        {% endwith %}
+      <div class="field">
+        <label class="label" for="mesa_pass">Clave de la mesa</label>
+        <div class="input-group">
+          <input type="password" id="mesa_pass" name="password" class="input" placeholder="Escribe la clave" autocomplete="off" required>
+          <button type="button" class="btn" data-toggle-password="mesa_pass" aria-label="Mostrar clave">{{ icon('eye') }}<span data-label>Ver</span></button>
+        </div>
+      </div>
 
-        <form action="/login-mesa" method="POST" class="mt-6 space-y-5">
-            <div class="icono-foco">
-                <label for="numero_mesa" class="block text-sm font-semibold mb-2"><i class="icono fa-solid fa-chair mr-2 text-ambar-500" aria-hidden="true"></i>Mesa</label>
-                <select id="numero_mesa" name="numero_mesa" required class="campo campo-oscuro font-semibold">
-                    <option value="" disabled selected>Selecciona tu mesa</option>
-                    {% for mesa in mesas %}
-                        {% set abierta = mesa.pedidos | selectattr("estado", "equalto", "Pendiente") | list %}
-                        <option value="{{ mesa.numero }}">Mesa {{ "%02d"|format(mesa.numero) }} · {{ 'Ocupada' if abierta else 'Libre' }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="icono-foco">
-                <label for="password" class="block text-sm font-semibold mb-2"><i class="icono fa-solid fa-key mr-2 text-ambar-500" aria-hidden="true"></i>Contraseña asignada</label>
-                <input id="password" type="password" name="password" required autocomplete="off" class="campo campo-oscuro">
-            </div>
-            <button type="submit" class="brillo w-full rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-hueso">
-                Ver la Carta <i class="fa-solid fa-arrow-right ml-2" aria-hidden="true"></i>
-            </button>
-        </form>
-
-        <a href="/" class="block text-center mt-6 text-sm text-selva-200 hover:text-ambar-300 transition"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>Volver al inicio</a>
-    </main>
-
-    <script>
-        // Desde la carta se puede pedir otra mesa con /login-mesa?mesa=N
-        const mesaPedida = new URLSearchParams(location.search).get('mesa');
-        if (mesaPedida) {
-            document.getElementById('numero_mesa').value = mesaPedida;
-            document.getElementById('password').focus();
-        }
-    </script>
-</body>
-</html>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Abrir la carta {{ icon('arrow-right') }}</button>
+    </form>
+    <p class="auth-note">{{ icon('info') }}<span>¿No encuentras la clave? Pídesela a tu mesero; él también puede tomar tu pedido directamente.</span></p>
+  {% else %}
+    <div class="card mt-3">
+      <div class="empty">
+        <span class="empty-icon">{{ icon('grid') }}</span>
+        <strong>Todavía no hay mesas habilitadas</strong>
+        <p>El administrador debe crear las mesas del local antes de que los clientes puedan pedir.</p>
+        <a href="{{ url_for('admin_login') }}" class="btn btn-sm mt-1">Soy administrador</a>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

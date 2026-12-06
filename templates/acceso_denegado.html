@@ -1,44 +1,46 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acceso restringido - La Selva del Prado</title>
-    {% include '_theme.html' %}
-</head>
-<body class="selva-bg min-h-screen text-hueso font-sans antialiased overflow-x-hidden flex items-center justify-center p-4 py-10">
-    <div class="fixed -right-24 -bottom-32 w-[30rem] h-[30rem] rounded-full bg-alerta/20 blur-3xl" aria-hidden="true"></div>
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Acceso restringido · La Selva del Prado{% endblock %}
+{% block page_class %}page-medium{% endblock %}
 
-    <main class="glass entrada relative w-full max-w-lg rounded-[2rem] p-8 sm:p-10 shadow-alta">
-        <div class="text-center">
-            <span class="inline-grid place-items-center w-16 h-16 rounded-2xl bg-alerta text-white text-2xl"><i class="fa-solid fa-user-lock" aria-hidden="true"></i></span>
-            <p class="mt-5 text-xs font-semibold tracking-[.3em] uppercase text-ambar-300">Acceso restringido</p>
-            <h1 class="font-display text-4xl sm:text-5xl leading-tight mt-2">No puedes entrar a {{ seccion }}</h1>
-            <p class="mt-4 text-selva-200">Ingresaste como <strong class="text-hueso">{{ nombre_rol }}{% if rol == 'mesero' and mesero_nombre %} ({{ mesero_nombre }}){% endif %}</strong>. Esta sección es solo para {{ quien_puede }}.</p>
-        </div>
+{% block content %}
+<div class="card fade-in">
+  <div class="card-body" style="padding:2rem;">
+    <div class="modal-icon" style="background:var(--err-100); color:var(--err-700);">{{ icon('lock') }}</div>
+    <span class="eyebrow" style="color:var(--err-700);">Acceso restringido</span>
+    <h1 class="page-title">Esta sección no está disponible para tu rol</h1>
+    <p class="page-desc">
+      <strong>{{ seccion|capitalize }}</strong> es solo para {{ quien_puede }}.
+      {% if nombre_rol %}Ingresaste como <strong>{{ nombre_rol }}</strong>.{% endif %}
+    </p>
 
-        {% if permisos %}
-        <div class="mt-7 grid gap-3 sm:grid-cols-2 text-sm">
-            <div class="rounded-2xl bg-esmeralda-700/25 border border-esmeralda-500/40 p-4">
-                <p class="font-bold text-esmeralda-300"><i class="fa-solid fa-circle-check mr-1.5" aria-hidden="true"></i>Tu rol puede</p>
-                <ul class="mt-2 space-y-1 text-selva-100">{% for p in permisos.puede %}<li>{{ p }}</li>{% endfor %}</ul>
-            </div>
-            <div class="rounded-2xl bg-alerta/20 border border-alerta/40 p-4">
-                <p class="font-bold text-[#f0a597]"><i class="fa-solid fa-ban mr-1.5" aria-hidden="true"></i>Tu rol no puede</p>
-                <ul class="mt-2 space-y-1 text-selva-100">{% for p in permisos.no_puede %}<li>{{ p }}</li>{% endfor %}</ul>
-            </div>
+    {% if permisos %}
+      <div class="grid-2 mt-3">
+        <div class="card" style="box-shadow:none;">
+          <div class="card-body">
+            <h2 class="card-title" style="margin-bottom:.75rem;">Lo que sí puedes hacer</h2>
+            <ul class="check-list">{% for p in permisos['puede'] %}<li>{{ icon('check') }}<span>{{ p }}</span></li>{% endfor %}</ul>
+          </div>
         </div>
+        {% if permisos['no_puede'] %}
+          <div class="card" style="box-shadow:none;">
+            <div class="card-body">
+              <h2 class="card-title" style="margin-bottom:.75rem;">Reservado a otros roles</h2>
+              <ul class="check-list is-no">{% for np in permisos['no_puede'] %}<li>{{ icon('x') }}<span>{{ np }}</span></li>{% endfor %}</ul>
+            </div>
+          </div>
         {% endif %}
+      </div>
+    {% endif %}
 
-        <div class="mt-8 grid gap-3">
-            {% if rol == 'mesero' %}
-            <a href="{{ url_for('panel_mesero') }}" class="brillo text-center rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300"><i class="fa-solid fa-clipboard-list mr-2" aria-hidden="true"></i>Volver a mi panel de mesero</a>
-            {% elif rol == 'cliente' %}
-            <a href="{{ url_for('ver_carta') }}" class="brillo text-center rounded-2xl bg-ambar-500 text-selva-950 font-bold py-4 hover:bg-ambar-300"><i class="fa-solid fa-utensils mr-2" aria-hidden="true"></i>Volver a la carta</a>
-            {% endif %}
-            <a href="{{ url_for('home') }}" class="text-center rounded-2xl border border-white/25 font-semibold py-4 hover:bg-white/10 transition"><i class="fa-solid fa-house mr-2" aria-hidden="true"></i>Ir al inicio</a>
-        </div>
-        <p class="mt-6 text-center text-xs text-selva-200/80">¿Eres el administrador? <a href="{{ url_for('admin_login') }}" class="underline hover:text-ambar-300">Ingresa con la clave maestra</a>.</p>
-    </main>
-</body>
-</html>
+    <div class="flex wrap gap-1 mt-3">
+      {% if rol == 'mesero' %}
+        <a href="{{ url_for('panel_mesero') }}" class="btn btn-primary">{{ icon('grid') }} Ir al salón</a>
+      {% elif session.get('mesa_id') %}
+        <a href="{{ url_for('ver_carta') }}" class="btn btn-primary">{{ icon('book-open') }} Volver a la carta</a>
+      {% endif %}
+      <a href="{{ url_for('home') }}" class="btn">{{ icon('home') }} Inicio</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
