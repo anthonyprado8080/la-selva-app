@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Acceso restringido · La Selva del Prado{% endblock %}
+{% block title %}Acceso restringido · {{ negocio.nombre }}{% endblock %}
 {% block page_class %}page-medium{% endblock %}
 
 {% block content %}
@@ -34,8 +34,8 @@
     {% endif %}
 
     <div class="flex wrap gap-1 mt-3">
-      {% if rol == 'mesero' %}
-        <a href="{{ url_for('panel_mesero') }}" class="btn btn-primary">{{ icon('grid') }} Ir al salón</a>
+      {% if inicio %}
+        <a href="{{ inicio }}" class="btn btn-primary">{{ icon('arrow-right') }} Ir a mi panel</a>
       {% elif session.get('mesa_id') %}
         <a href="{{ url_for('ver_carta') }}" class="btn btn-primary">{{ icon('book-open') }} Volver a la carta</a>
       {% endif %}

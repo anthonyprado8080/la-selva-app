@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Mi reserva · {{ negocio.nombre }}{% endblock %}
+
+{% block content %}
+<header class="grupo-cabeza">
+  <h1>Elige tus platos antes de llegar</h1>
+  <p>Escribe el código que te dio el restaurante o quien organiza tu grupo.</p>
+</header>
+<form method="POST" action="{{ url_for('reservas.entrar') }}" class="codigo-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+  <label class="label" for="codigo">Código de la reserva</label>
+  <input type="text" id="codigo" name="codigo" class="input codigo-input" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
+  <button type="submit" class="btn btn-primary btn-lg btn-block">Ver mi reserva</button>
+  <p class="hint">Son {{ largo_codigo }} letras y números. ¿Aún no reservas? {% if negocio.whatsapp %}<a href="https://wa.me/{{ negocio.whatsapp }}" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>.{% else %}Comunícate con el restaurante.{% endif %}</p>
+</form>
+{% endblock %}

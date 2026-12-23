@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Pedido enviado · La Selva del Prado{% endblock %}
+{% block title %}Pedido enviado · {{ negocio.nombre }}{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 
 {% block content %}
@@ -21,8 +21,8 @@
 
     <div class="stack">
       <a href="{{ url_for('ver_carta') }}" class="btn btn-primary btn-lg btn-block">{{ icon('book-open') }} Seguir pidiendo</a>
-      {% if rol in ('mesero', 'admin') %}
-        <a href="{{ url_for('logout') if rol == 'mesero' else url_for('panel_mesero') }}" class="btn btn-block">{{ icon('grid') }} Volver al salón</a>
+      {% if rol in ('mesero', 'cajero', 'admin') %}
+        <a href="{{ url_for('logout') }}" class="btn btn-block">{{ icon('grid') }} Volver al salón</a>
       {% else %}
         <a href="{{ url_for('ver_carta') }}#mesa-cuenta-title" class="btn btn-block">{{ icon('receipt') }} Ver la cuenta de la mesa</a>
       {% endif %}

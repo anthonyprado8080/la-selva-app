@@ -1,0 +1,34 @@
+{% from "_icons.html" import icon %}
+{# Un solo diálogo con la carta: agrega platos, cambia uno o suma a una persona nueva. #}
+<dialog class="modal modal-carta" id="dlg-carta" {{ 'data-exige-platos' if nombre_obligatorio_con_platos }} aria-labelledby="carta-titulo">
+  <form method="POST" action="{{ accion_url }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+    <input type="hidden" name="accion"><input type="hidden" name="persona_id"><input type="hidden" name="linea_id">
+    <div class="modal-head"><h2 id="carta-titulo"></h2><button type="button" class="btn btn-ghost btn-icon" data-close-dialog aria-label="Cerrar">{{ icon('x') }}</button></div>
+    <div class="carta-arriba">
+      <div class="field" data-solo="persona"><label class="label" for="carta-nombre">Nombre y apellido</label><input type="text" id="carta-nombre" name="nombre" maxlength="{{ largo_nombre }}" class="input" autocomplete="off"></div>
+      <div class="field" data-solo="cambiar"><label class="label" for="carta-cantidad">¿Cuántos cambias?</label><input type="number" id="carta-cantidad" name="cantidad" min="1" class="input"></div>
+      <label class="sr-only" for="carta-buscar">Buscar plato</label>
+      <div class="input-icon">{{ icon('search') }}<input type="search" id="carta-buscar" class="input" placeholder="Buscar plato o bebida" autocomplete="off"></div>
+    </div>
+    <div class="carta-lista">
+      {% for cat, platos in secciones %}
+        <section><h3>{{ cat.titulo }}</h3>
+          {% for x in platos %}
+            <div class="carta-fila" data-nombre="{{ x.nombre }}">
+              <img src="{{ x.imagen|foto }}" alt="" loading="lazy" width="52" height="52">
+              <span class="carta-nombre"><strong>{{ x.nombre }}</strong><small>{{ x.precio|soles }}</small></span>
+              <span class="qty qty-light" data-varios><button type="button" class="qty-btn" data-paso="-1" aria-label="Uno menos de {{ x.nombre }}">{{ icon('minus') }}</button><input type="number" class="qty-val" name="plato_{{ x.id }}" value="0" min="0" max="99" readonly tabindex="-1" aria-label="Cantidad de {{ x.nombre }}"><button type="button" class="qty-btn" data-paso="1" aria-label="Uno más de {{ x.nombre }}">{{ icon('plus') }}</button></span>
+              <label class="carta-elegir" data-uno><input type="radio" name="plato_id" value="{{ x.id }}" aria-label="{{ x.nombre }}"></label>
+            </div>
+          {% endfor %}
+        </section>
+      {% endfor %}
+      <p class="muted carta-nada" hidden>No hay ningún plato con ese nombre.</p>
+    </div>
+    <div class="carta-abajo">
+      <label class="sr-only" for="carta-nota">Indicación para cocina</label>
+      <input type="text" id="carta-nota" name="nota" maxlength="{{ largo_nota }}" class="input" placeholder="Indicación para lo que marcaste (ej. sin ají)" autocomplete="off">
+      <button type="submit" class="btn btn-primary btn-lg btn-block" id="carta-enviar"></button>
+    </div>
+  </form>
+</dialog>

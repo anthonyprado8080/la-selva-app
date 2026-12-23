@@ -1,70 +1,98 @@
 {% from "_icons.html" import icon %}
+{% set ep = request.endpoint %}
+{% set es_panel = rol in ('admin', 'cajero', 'mesero', 'cocina') and ep not in ('home', 'sitio.menu_publico', 'sitio.nosotros', 'reservas.grupo', 'reservas.entrar') %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0f281e">
-  <meta name="description" content="La Selva del Prado — restaurante y recreo campestre. Carta digital, pedidos por mesa y caja.">
-  <title>{% block title %}La Selva del Prado{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f281e'/%3E%3Cpath d='M32 10c6 0 9 3 10 7 5 1 7 5 6 9-1 5-6 7-11 5-2 2-8 2-10 0-5 2-10 0-11-5-1-4 1-8 6-9 1-4 4-7 10-7Z' fill='%233d8c64'/%3E%3Cpath d='M32 48V28' stroke='%23e8c790' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="{{ '#0a4228' if es_panel else '#ffc72c' }}">
+  {% set desc_sitio = negocio.nombre ~ ' — ' ~ negocio.eslogan|lower ~ ' en ' ~ negocio.ciudad ~ '. Cocina amazónica, carta digital y pedidos desde tu mesa.' %}
+  <meta name="description" content="{% block meta_desc %}{{ desc_sitio }}{% endblock %}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ negocio.nombre }}">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ self.meta_desc() }}">
+  <meta property="og:image" content="{{ url_for('static', filename='img/promos/piqueo-selvatico.jpg', _external=True) }}">
+  <title>{% block title %}{{ negocio.nombre }}{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/marca/buho.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@400;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Asap:wght@400..700&family=JetBrains+Mono:wght@400;700&family=Sansita:wght@700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/selva.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="{{ 'is-staff' if es_panel }} {% block body_class %}{% endblock %}">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
-  {% set ep = request.endpoint %}
   <header class="site-header">
     <div class="container header-inner">
-      <a href="{{ url_for('home') }}" class="brand" aria-label="La Selva del Prado — inicio">
-        {% with logo_class='brand-logo' %}{% include "_logo.html" %}{% endwith %}
+      <a href="{{ url_for('home') }}" class="brand" aria-label="{{ negocio.nombre }} — inicio">
+        <img class="brand-logo" src="{{ url_for('static', filename='img/marca/buho.png') }}" alt="" width="208" height="208">
         <span class="brand-name">
-          <strong>La Selva del Prado</strong>
-          <span>Restaurante &amp; Recreo</span>
+          <strong>{{ negocio.nombre }}</strong>
+          <span>{{ (nombre_rol or 'Administración') if es_panel else 'Restaurante y recreo' }}</span>
         </span>
       </a>
 
-      {% if rol %}
-        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir menú">{{ icon('menu') }}</button>
-        <nav id="site-nav" class="site-nav" aria-label="Navegación principal">
-          {% if session.get('mesa_id') %}
+      <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir menú">{{ icon('menu') }}</button>
+      <nav id="site-nav" class="site-nav" aria-label="Navegación principal">
+        {% if not rol %}
+          <a class="nav-link" href="{{ url_for('sitio.menu_publico') }}" {% if ep == 'sitio.menu_publico' %}aria-current="page"{% endif %}>Carta</a>
+          <a class="nav-link" href="{{ url_for('sitio.nosotros') }}" {% if ep == 'sitio.nosotros' %}aria-current="page"{% endif %}>Nosotros</a>
+          <a class="nav-link" href="{{ url_for('reservas.entrar') }}" {% if ep in ('reservas.entrar', 'reservas.grupo') %}aria-current="page"{% endif %}>Mi reserva</a>
+          <a class="nav-link" href="{{ url_for('login_mesero') }}">Personal</a>
+          <a class="btn btn-oscuro nav-cta" href="{{ url_for('login_mesa') }}">Pedir desde mi mesa</a>
+        {% else %}
+          {% if session.get('mesa_id') and rol != 'cocina' %}
             <a class="nav-link" href="{{ url_for('ver_carta') }}" {% if ep in ('ver_carta', 'gracias') %}aria-current="page"{% endif %}>
               {{ icon('book-open') }} Carta · Mesa {{ session.get('mesa_numero') }}
             </a>
           {% endif %}
-          {% if rol in ('mesero', 'admin') %}
-            <a class="nav-link" href="{{ url_for('panel_mesero') }}" {% if ep in ('panel_mesero', 'separar_cuenta') %}aria-current="page"{% endif %}>
+          {% if rol in ('mesero', 'cajero', 'admin') %}
+            <a class="nav-link" href="{{ url_for('panel_mesero') }}" {% if ep in ('panel_mesero', 'separar_cuenta', 'reservas.mesa') %}aria-current="page"{% endif %}>
               {{ icon('grid') }} Salón
             </a>
           {% endif %}
-          {% if rol == 'admin' %}
+          {% if rol in ('mesero', 'cajero', 'admin') %}
+            <a class="nav-link" href="{{ url_for('reservas.lista') }}" {% if ep in ('reservas.lista', 'reservas.ver') %}aria-current="page"{% endif %}>
+              {{ icon('calendar') }} Reservas
+            </a>
+          {% endif %}
+          {% if rol in ('cocina', 'admin') %}
+            <a class="nav-link" href="{{ url_for('cocina.pantalla') }}" {% if ep == 'cocina.pantalla' %}aria-current="page"{% endif %}>
+              {{ icon('cooking-pot') }} Cocina
+            </a>
+          {% endif %}
+          {% if rol in ('cajero', 'admin') %}
             <a class="nav-link" href="{{ url_for('admin_dashboard') }}" {% if ep in ('admin_dashboard', 'ver_boleta') %}aria-current="page"{% endif %}>
-              {{ icon('wallet') }} Caja y gestión
+              {{ icon('wallet') }} {{ 'Caja y gestión' if rol == 'admin' else 'Caja' }}
+            </a>
+          {% endif %}
+          {% if rol == 'admin' %}
+            <a class="nav-link" href="{{ url_for('reportes.index') }}" {% if ep == 'reportes.index' %}aria-current="page"{% endif %}>
+              {{ icon('trending-up') }} Reportes
             </a>
           {% endif %}
 
           <span class="nav-sep" aria-hidden="true"></span>
           <div class="nav-user">
             {% if rol == 'admin' %}
-              <span class="avatar avatar-sm avatar-dark">{{ icon('shield') }}</span>
-              <span class="nav-user-text"><strong>Administración</strong><span>Caja y gestión</span></span>
+              <span class="avatar avatar-sm">{{ icon('shield') }}</span>
+              <span class="nav-user-text"><strong>Administración</strong><span>Acceso total</span></span>
               <a class="nav-logout" href="{{ url_for('admin_logout') }}" title="Cerrar sesión de administración" aria-label="Cerrar sesión de administración">{{ icon('log-out') }}</a>
-            {% elif rol == 'mesero' %}
-              <span class="avatar avatar-sm avatar-dark">{{ mesero_nombre|inicial }}</span>
-              <span class="nav-user-text"><strong>{{ mesero_nombre }}</strong><span>Mesero en turno</span></span>
+            {% elif rol in ('mesero', 'cajero', 'cocina') %}
+              <span class="avatar avatar-sm">{{ mesero_nombre|inicial }}</span>
+              <span class="nav-user-text"><strong>{{ mesero_nombre }}</strong><span>{{ nombre_rol }} en turno</span></span>
               <a class="nav-logout" href="{{ url_for('logout_mesero') }}" title="Terminar mi turno" aria-label="Terminar mi turno">{{ icon('log-out') }}</a>
             {% else %}
-              <span class="avatar avatar-sm avatar-dark">{{ icon('user') }}</span>
+              <span class="avatar avatar-sm">{{ icon('user') }}</span>
               <span class="nav-user-text"><strong>Mesa {{ session.get('mesa_numero') }}</strong><span>Comensal</span></span>
               <a class="nav-logout" href="{{ url_for('logout') }}" title="Salir de la mesa" aria-label="Salir de la mesa">{{ icon('log-out') }}</a>
             {% endif %}
           </div>
-        </nav>
-      {% endif %}
+        {% endif %}
+      </nav>
     </div>
   </header>
 
@@ -73,7 +101,7 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         <div class="flash-stack" role="status" aria-live="polite">
-          {% for category, message in messages %}
+          {% for category, message in messages if not category.startswith('novedades') %}
             {% set tipo = 'err' if category == 'error' else ('ok' if category == 'success' else 'info') %}
             <div class="alert alert-{{ tipo }}">
               {{ icon('alert' if tipo == 'err' else ('check' if tipo == 'ok' else 'info')) }}
@@ -90,12 +118,81 @@
   </main>
 
   {% block footer %}
-  <footer class="site-footer">
-    <div class="container">
-      <span>&copy; La Selva del Prado &middot; Restaurante &amp; recreo campestre</span>
-      <span>Carta digital, salón y caja</span>
-    </div>
-  </footer>
+  {% if es_panel %}
+    <footer class="site-footer">
+      <div class="container">
+        <span>&copy; {{ negocio.nombre }} &middot; Sistema de gestión</span>
+        <span>Salón · Cocina · Caja · Reportes</span>
+      </div>
+    </footer>
+  {% else %}
+    <footer class="site-footer site-footer-full">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <div class="brand">
+            <img class="brand-logo" src="{{ url_for('static', filename='img/marca/buho.png') }}" alt="" width="208" height="208">
+            <span class="brand-name"><strong>{{ negocio.nombre }}</strong><span>{{ negocio.eslogan }}</span></span>
+          </div>
+          <p>Cocina amazónica, refrescos de frutas de la selva y un espacio campestre para compartir en familia.</p>
+          {% if negocio.facebook or negocio.instagram or negocio.tiktok %}
+            <ul class="footer-redes">
+              {% for red, titulo in (('facebook', 'Facebook'), ('instagram', 'Instagram'), ('tiktok', 'TikTok')) if negocio[red] %}
+                <li><a href="{{ negocio[red] }}" target="_blank" rel="noopener" aria-label="{{ titulo }}" title="{{ titulo }}">{{ icon(red) }}</a></li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        <div>
+          <h2 class="footer-title">Explora</h2>
+          <ul class="footer-list">
+            <li><a href="{{ url_for('sitio.menu_publico') }}">Nuestra carta</a></li>
+            <li><a href="{{ url_for('sitio.nosotros') }}">Quiénes somos</a></li>
+            <li><a href="{{ url_for('login_mesa') }}">Pedir desde mi mesa</a></li>
+            <li><a href="{{ url_for('reservas.entrar') }}">Mi reserva</a></li>
+            <li><a href="{{ url_for('login_mesero') }}">Ingreso del personal</a></li>
+            <li><a href="{{ url_for('admin_login') }}">Administración</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="footer-title">Contacto</h2>
+          <ul class="footer-contacto">
+            <li>{{ icon('map-pin') }}<div>
+              {% if negocio.direccion %}<span>{{ negocio.direccion }}</span>{% endif %}
+              <span>{{ negocio.ciudad }}</span>
+              {% if negocio.maps_url %}<a href="{{ negocio.maps_url }}" target="_blank" rel="noopener">Cómo llegar</a>{% endif %}
+            </div></li>
+            {% if negocio.telefono or negocio.whatsapp %}<li>{{ icon('phone') }}<div>
+              {% if negocio.telefono %}<a href="tel:{{ negocio.telefono|replace(' ', '') }}">{{ negocio.telefono }}</a>{% endif %}
+              {% if negocio.whatsapp %}<a href="https://wa.me/{{ negocio.whatsapp }}" target="_blank" rel="noopener">Escribir por WhatsApp</a>{% endif %}
+            </div></li>{% endif %}
+            {% if negocio.correo %}<li>{{ icon('mail') }}<div><a href="mailto:{{ negocio.correo }}">{{ negocio.correo }}</a></div></li>{% endif %}
+            {% if negocio.horario %}<li>{{ icon('clock') }}<div><span>{{ negocio.horario }}</span></div></li>{% endif %}
+          </ul>
+        </div>
+        <div id="novedades" class="footer-novedades">
+          <h2 class="footer-title">Novedades</h2>
+          <p>Déjanos tu correo para enterarte de nuestras novedades y promociones.</p>
+          <form method="POST" action="{{ url_for('sitio.suscribirse') }}">
+            <input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+            <div class="footer-trampa" aria-hidden="true"><label>No llenar <input type="text" name="sitio_web" tabindex="-1" autocomplete="off"></label></div>
+            <div class="footer-correo">
+              <label class="sr-only" for="nov-correo">Tu correo electrónico</label>
+              <input type="email" id="nov-correo" name="correo" placeholder="Tu correo" autocomplete="email" maxlength="120" required>
+              <button type="submit" aria-label="Suscribirme">{{ icon('arrow-right') }}</button>
+            </div>
+            <label class="footer-acepto"><input type="checkbox" name="acepto" value="1" required> <span>Acepto recibir novedades. Solo usarán mi correo para eso.</span></label>
+          </form>
+          {% for categoria, mensaje in get_flashed_messages(with_categories=true) if categoria.startswith('novedades') %}
+            <p class="footer-aviso {{ 'es-error' if categoria == 'novedades-error' }}" role="status">{{ icon('alert' if categoria == 'novedades-error' else 'check') }} {{ mensaje }}</p>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <span>&copy; {{ negocio.nombre }}. Todos los derechos reservados.</span>
+        <span>{{ negocio.ciudad }}</span>
+      </div>
+    </footer>
+  {% endif %}
   {% endblock %}
 
   <dialog class="modal" id="dlg-confirmar" aria-labelledby="dlg-confirmar-titulo">

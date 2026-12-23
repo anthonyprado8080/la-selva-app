@@ -1,5 +1,9 @@
 from app import app, db, Mesa, Mesero, Plato
+from models import Administrador
+from seguridad import generar_clave
 from werkzeug.security import generate_password_hash
+
+claves = []
 
 with app.app_context():
     print("Limpiando base de datos anterior...")
@@ -8,12 +12,17 @@ with app.app_context():
 
     print("Creando mesas del local...")
     for i in range(1, 6):
-        password_mesa = generate_password_hash(f"selva{i}")
-        nueva_mesa = Mesa(numero=i, password_hash=password_mesa)
-        db.session.add(nueva_mesa)
+        clave = generar_clave('mesa')
+        claves.append(f"Mesa {i}: {clave}")
+        db.session.add(Mesa(numero=i, password_hash=generate_password_hash(clave)))
 
-    print("Creando mesero de ejemplo (clave: mesero1)...")
-    db.session.add(Mesero(nombre="Luis", password_hash=generate_password_hash("mesero1")))
+    print("Creando mesero de ejemplo y cuenta de administración...")
+    clave = generar_clave('mesero')
+    claves.append(f"Mesero Luis: {clave}")
+    db.session.add(Mesero(nombre="Luis", password_hash=generate_password_hash(clave)))
+    clave = generar_clave('admin')
+    claves.append(f"Administración: {clave}")
+    db.session.add(Administrador(usuario='admin', password_hash=generate_password_hash(clave)))
 
     print("Creando menú con imágenes...")
     platos_iniciales = [
@@ -27,3 +36,6 @@ with app.app_context():
     db.session.bulk_save_objects(platos_iniciales)
     db.session.commit()
     print("¡Base de datos lista! Se crearon las mesas y el menú fotográfico.")
+    print("Claves generadas (anótalas, no se vuelven a mostrar):")
+    for linea in claves:
+        print("  " + linea)

@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Separar cuenta · Mesa {{ origen.mesa_asignada.numero }} · La Selva del Prado{% endblock %}
+{% block title %}Separar cuenta · Mesa {{ origen.mesa_asignada.numero }} · {{ negocio.nombre }}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <span class="eyebrow">{{ icon('scissors') }} Mesa {{ origen.mesa_asignada.numero }}</span>
+    <span class="eyebrow">Mesa {{ origen.mesa_asignada.numero }}</span>
     <h1 class="page-title">Separar la cuenta de {{ origen.etiqueta_cuenta }}</h1>
     <p class="page-desc">Elige qué productos pasan a otra persona. Lo que no muevas se queda en «{{ origen.etiqueta_cuenta }}».</p>
   </div>
   <a href="{{ volver }}" class="btn">{{ icon('arrow-left') }} Cancelar</a>
 </div>
 
-<form action="{{ url_for('separar_cuenta', pedido_id=origen.id) }}" method="POST" id="form-separar" class="split-layout">
+<form action="{{ url_for('separar_cuenta', pedido_id=origen.id) }}" method="POST" id="form-separar" class="split-layout"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
   <input type="hidden" name="volver" value="{{ volver_clave }}">
 
   <section class="card">

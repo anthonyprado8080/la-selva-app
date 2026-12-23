@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Nosotros · {{ negocio.nombre }}{% endblock %}
+{% block meta_desc %}{{ negocio.quienes_somos[:155] }}{% endblock %}
+{% block page_class %}page-flush{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <div>
+      <h1 class="page-banner-title">Quiénes somos</h1>
+      <p class="page-banner-lead">{{ negocio.eslogan }} en {{ negocio.ciudad }}</p>
+    </div>
+  </div>
+</section>
+
+<section class="franja">
+  <div class="container">
+    <p class="nosotros-historia">{{ negocio.quienes_somos }}</p>
+    <div class="nosotros-dos">
+      {% if negocio.mision %}<div><h2>Nuestra misión</h2><p>{{ negocio.mision }}</p></div>{% endif %}
+      {% if negocio.vision %}<div><h2>Nuestra visión</h2><p>{{ negocio.vision }}</p></div>{% endif %}
+    </div>
+  </div>
+</section>
+
+{% set valores = negocio.valores.splitlines()|map('trim')|select|list %}
+{% if valores %}
+<section class="franja franja-verde">
+  <div class="container">
+    <h2 class="bajada" style="margin:0;font-weight:600;">Lo que cuidamos</h2>
+    <ul class="valores" style="margin-top:.75rem;">{% for v in valores %}<li>{{ v }}</li>{% endfor %}</ul>
+  </div>
+</section>
+{% endif %}
+
+{% if destacados %}
+<section class="franja">
+  <div class="container">
+    <h2 class="titular">Lo que cocinamos</h2>
+    <div class="gallery">
+      {% for p in destacados %}
+        <figure class="aparece"><div class="hoja-foto"><img src="{{ p.imagen|foto }}" alt="{{ p.nombre }}" loading="lazy"></div><figcaption>{{ p.nombre }}</figcaption></figure>
+      {% endfor %}
+    </div>
+    <div class="hero-actions"><a href="{{ url_for('sitio.menu_publico') }}" class="btn btn-primary btn-lg">Ver toda la carta</a></div>
+  </div>
+</section>
+{% endif %}
+
+<section class="franja recreo">
+  <div class="container visita">
+    <h2 class="titular">Ven a visitarnos</h2>
+    {% include "_datos_local.html" %}
+  </div>
+</section>
+{% endblock %}

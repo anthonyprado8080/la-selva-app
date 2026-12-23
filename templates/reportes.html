@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Reportes · {{ negocio.nombre }}{% endblock %}
+
+{% block content %}
+{% set rango_txt = desde.strftime('%d/%m/%Y') ~ (' al ' ~ hasta.strftime('%d/%m/%Y') if hasta != desde else '') %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Ventas y desempeño</h1>
+    <p class="page-desc">Ventas cobradas del {{ rango_txt }}. Incluye los turnos ya cerrados.</p>
+  </div>
+  <div class="page-head-actions">
+    <a href="{{ url_for('reportes.exportar', desde=desde.isoformat(), hasta=hasta.isoformat()) }}" class="btn btn-sm">{{ icon('download') }} Descargar CSV</a>
+  </div>
+</div>
+
+<form method="GET" class="filter-bar" aria-label="Rango de fechas">
+  <div class="chips">
+    {% for etiqueta, inicio, activo in atajos %}
+      <a class="chip" href="{{ url_for('reportes.index', desde=inicio, hasta=hoy.isoformat()) }}" aria-pressed="{{ 'true' if activo else 'false' }}">{{ etiqueta }}</a>
+    {% endfor %}
+  </div>
+  <div class="filter-dates">
+    <label class="label" for="f-desde">Desde</label>
+    <input type="date" id="f-desde" name="desde" value="{{ desde.isoformat() }}" max="{{ hoy.isoformat() }}" class="input input-sm">
+    <label class="label" for="f-hasta">Hasta</label>
+    <input type="date" id="f-hasta" name="hasta" value="{{ hasta.isoformat() }}" max="{{ hoy.isoformat() }}" class="input input-sm">
+    <button type="submit" class="btn btn-sm btn-primary">Ver</button>
+  </div>
+</form>
+
+<div class="kpi-grid">
+  <div class="kpi kpi-hero">
+    <div class="kpi-label">{{ icon('wallet') }} Ventas del periodo</div>
+    <div class="kpi-value">{{ total|soles }}</div>
+    <div class="kpi-meta" style="color:rgba(255,255,255,.7)">{{ ventas|length }} tickets · {{ unidades }} productos</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">{{ icon('receipt') }} Ticket promedio</div>
+    <div class="kpi-value">{{ promedio|soles }}</div>
+    <div class="kpi-meta">por cuenta cobrada</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">{{ icon('cooking-pot') }} Tiempo de cocina</div>
+    <div class="kpi-value">{{ tiempo_cocina ~ ' min' if tiempo_cocina is not none else '—' }}</div>
+    <div class="kpi-meta">{{ 'promedio de ' ~ comandas_medidas ~ ' comandas' if comandas_medidas else 'aún sin comandas medidas' }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">{{ icon('ban') }} Anulaciones</div>
+    <div class="kpi-value">{{ total_anulado|soles }}</div>
+    <div class="kpi-meta">{{ anulaciones|length }} {{ 'producto quitado' if anulaciones|length == 1 else 'productos quitados' }}</div>
+  </div>
+</div>
+
+{% if not ventas %}
+  <div class="card">
+    <div class="empty">
+      <span class="empty-icon">{{ icon('trending-up') }}</span>
+      <strong>No hay ventas cobradas en este periodo</strong>
+      <p>Elige otro rango de fechas. Las ventas aparecen aquí apenas se cobran en caja.</p>
+    </div>
+  </div>
+{% else %}
+
+<div class="report-grid">
+  {# ---------- Ventas por día ---------- #}
+  <section class="card span-2" aria-labelledby="g-dias">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="g-dias">{{ icon('calendar') }} Ventas por día</h2>
+        <p class="card-sub">Soles cobrados cada día · máximo {{ maximo_dia|soles }}</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-cols {{ 'is-dense' if dias|length > 16 }}" role="img" aria-label="Ventas por día del {{ rango_txt }}">
+        {% for d in dias %}
+          {% set alto = (d.total / maximo_dia * 100) if maximo_dia else 0 %}
+          <div class="chart-col" tabindex="0" data-tip="{{ d.etiqueta }} · {{ d.total|soles }} · {{ d.tickets }} tickets">
+            <span class="chart-bar" style="height: {{ [alto, 1 if d.total else 0]|max }}%"></span>
+            {% if dias|length <= 16 or loop.first or loop.last or loop.index0 % 7 == 0 %}<small>{{ d.etiqueta.split(' ')[1] if dias|length > 8 else d.etiqueta }}</small>{% else %}<small aria-hidden="true">&nbsp;</small>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <details class="chart-table mt-2">
+        <summary>Ver como tabla</summary>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Día</th><th class="t-right">Tickets</th><th class="t-right">Ventas</th></tr></thead>
+            <tbody>{% for d in dias %}<tr><td>{{ d.etiqueta }}</td><td class="t-right num">{{ d.tickets }}</td><td class="t-right num">{{ d.total|soles }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  {# ---------- Horas ---------- #}
+  <section class="card" aria-labelledby="g-horas">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="g-horas">{{ icon('clock') }} Ventas por hora</h2>
+        <p class="card-sub">Suma del periodo según la hora de cobro</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-cols is-hours" role="img" aria-label="Ventas por hora del día">
+        {% for h in horas %}
+          {% set alto = (h.total / maximo_hora * 100) if maximo_hora else 0 %}
+          <div class="chart-col" tabindex="0" data-tip="{{ '%02d'|format(h.hora) }}:00 – {{ '%02d'|format(h.hora + 1 if h.hora < 23 else 0) }}:00 · {{ h.total|soles }}">
+            <span class="chart-bar" style="height: {{ [alto, 1 if h.total else 0]|max }}%"></span>
+            <small>{{ h.hora if h.hora % 3 == 0 else '' }}</small>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  {# ---------- Métodos de pago ---------- #}
+  <section class="card" aria-labelledby="g-metodos">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="g-metodos">{{ icon('credit-card') }} Métodos de pago</h2>
+        <p class="card-sub">Participación en el total cobrado{% if total_pos %} · por el POS {{ total_pos|soles }}{% endif %}</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <ul class="hbars">
+        {% for nombre, importe in metodos.items() %}
+          {% set pct = (importe / total * 100) if total else 0 %}
+          <li tabindex="0" data-tip="{{ nombre }} · {{ importe|soles }} · {{ pct|round(1) }}%">
+            <div class="hbar-label"><span>{{ nombre }}</span><strong class="num">{{ importe|soles }}</strong></div>
+            <div class="hbar-track"><span class="hbar" style="width: {{ pct }}%"></span></div>
+            <small class="muted num">{{ pct|round(1) }}%</small>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  {# ---------- Productos más vendidos ---------- #}
+  <section class="card span-2" aria-labelledby="g-top">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="g-top">{{ icon('star') }} Productos más vendidos</h2>
+        <p class="card-sub">Top {{ top|length }} por importe vendido</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>#</th><th>Producto</th><th class="t-right">Unidades</th><th class="t-right">Importe</th><th class="col-bar"><span class="sr-only">Proporción</span></th></tr></thead>
+        <tbody>
+          {% set max_top = top[0].importe if top else 0 %}
+          {% for p in top %}
+            <tr>
+              <td class="num muted">{{ loop.index }}</td>
+              <td><strong>{{ p.nombre }}</strong> <small class="muted">· {{ p.categoria }}</small></td>
+              <td class="t-right num">{{ p.unidades }}</td>
+              <td class="t-right num"><strong>{{ p.importe|soles }}</strong></td>
+              <td class="col-bar"><div class="hbar-track"><span class="hbar" style="width: {{ (p.importe / max_top * 100) if max_top else 0 }}%"></span></div></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {# ---------- Categorías ---------- #}
+  <section class="card" aria-labelledby="g-cat">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="g-cat">{{ icon('tag') }} Por categoría</h2>
+        <p class="card-sub">Importe vendido de cada sección</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <ul class="hbars">
+        {% set max_cat = categorias[0][1] if categorias else 0 %}
+        {% for nombre, importe in categorias %}
+          <li tabindex="0" data-tip="{{ nombre }} · {{ importe|soles }}">
+            <div class="hbar-label"><span>{{ nombre }}</span><strong class="num">{{ importe|soles }}</strong></div>
+            <div class="hbar-track"><span class="hbar" style="width: {{ (importe / max_cat * 100) if max_cat else 0 }}%"></span></div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  {# ---------- Personal ---------- #}
+  <section class="card" aria-labelledby="g-personal">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="g-personal">{{ icon('users') }} Ventas por persona</h2>
+        <p class="card-sub">Cuentas atendidas por cada mesero</p>
+      </div>
+    </div>
+    <ul class="list-rows">
+      {% for p in personal %}
+        <li>
+          <span class="avatar">{{ p.nombre|inicial }}</span>
+          <div class="grow"><strong>{{ p.nombre }}</strong><small>{{ p.tickets }} {{ 'ticket' if p.tickets == 1 else 'tickets' }}</small></div>
+          <strong class="num">{{ p.total|soles }}</strong>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {# ---------- Anulaciones ---------- #}
+  <section class="card span-2" aria-labelledby="g-anul">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="g-anul">{{ icon('ban') }} Anulaciones del periodo</h2>
+        <p class="card-sub">Productos retirados de cuentas abiertas, con quién y por qué</p>
+      </div>
+    </div>
+    {% if anulaciones %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Fecha</th><th>Mesa · cuenta</th><th>Producto</th><th>Quién</th><th>Motivo</th><th class="t-right">Importe</th></tr></thead>
+          <tbody>
+            {% for a in anulaciones %}
+              <tr>
+                <td class="num">{{ a.fecha.strftime('%d/%m %H:%M') }}</td>
+                <td>Mesa {{ a.mesa_numero }}{{ ' · ' ~ a.cuenta if a.cuenta }}</td>
+                <td>{{ a.cantidad }}× {{ a.producto }}</td>
+                <td>{{ a.usuario }}</td>
+                <td class="muted">{{ a.motivo or '—' }}</td>
+                <td class="t-right num">{{ a.importe|soles }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty"><span class="empty-icon">{{ icon('check') }}</span><strong>Sin anulaciones en este periodo</strong></div>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+
+<div class="chart-tip" id="chart-tip" role="tooltip" hidden></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const tip = document.getElementById('chart-tip');
+  function mostrar(el) {
+    tip.textContent = el.dataset.tip;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect();
+    const w = tip.offsetWidth;
+    tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (r.top + window.scrollY - tip.offsetHeight - 8) + 'px';
+  }
+  document.querySelectorAll('[data-tip]').forEach((el) => {
+    el.addEventListener('mouseenter', () => mostrar(el));
+    el.addEventListener('focus', () => mostrar(el));
+    el.addEventListener('mouseleave', () => { tip.hidden = true; });
+    el.addEventListener('blur', () => { tip.hidden = true; });
+  });
+})();
+</script>
+{% endblock %}

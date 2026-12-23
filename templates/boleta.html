@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Boleta #{{ '%06d'|format(pedido.id) }} · La Selva del Prado{% endblock %}
+{% block title %}Boleta #{{ '%06d'|format(pedido.id) }} · {{ negocio.nombre }}{% endblock %}
 
 {% block content %}
 <div class="receipt-actions no-print">
@@ -10,17 +10,23 @@
 
 <article class="receipt" aria-label="Comprobante de consumo">
   <div class="receipt-center">
-    <div class="receipt-brand">La Selva del Prado</div>
-    <div>Restaurante &amp; recreo campestre</div>
+    <div class="receipt-brand">{{ negocio.nombre }}</div>
+    <div>{{ negocio.eslogan }}</div>
+    {% if negocio.razon_social %}<div>{{ negocio.razon_social }}</div>{% endif %}
+    {% if negocio.ruc %}<div>RUC {{ negocio.ruc }}</div>{% endif %}
+    {% if negocio.direccion %}<div>{{ negocio.direccion }}</div>{% endif %}
+    <div>{{ negocio.ciudad }}</div>
+    {% if negocio.telefono %}<div>Tel. {{ negocio.telefono }}</div>{% endif %}
     <div class="receipt-ticket">TICKET N° {{ '%06d'|format(pedido.id) }}</div>
     <div style="margin-top:.35rem;">COMPROBANTE DE CONSUMO</div>
   </div>
 
   <hr>
-  <div class="receipt-row"><span>Fecha</span><span>{{ pedido.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</span></div>
+  <div class="receipt-row"><span>Fecha</span><span>{{ pedido.momento_venta.strftime('%d/%m/%Y %H:%M') }}</span></div>
   <div class="receipt-row"><span>Mesa</span><span>{{ pedido.mesa_asignada.numero }}</span></div>
   <div class="receipt-row"><span>Cuenta</span><span>{{ pedido.etiqueta_cuenta }}</span></div>
   {% if pedido.mesero %}<div class="receipt-row"><span>Atendió</span><span>{{ pedido.mesero.nombre|title }}</span></div>{% endif %}
+  {% if pedido.cobrado_por %}<div class="receipt-row"><span>Cajero</span><span>{{ pedido.cobrado_por }}</span></div>{% endif %}
   <hr>
 
   {% for d in pedido.detalles %}
@@ -33,7 +39,8 @@
   <hr>
   <div class="receipt-row receipt-total"><span>TOTAL</span><span>{{ pedido.total|soles }}</span></div>
   {% if pedido.metodo_pago %}
-    <div class="receipt-row"><span>Pago</span><span>{{ pedido.metodo_pago }}</span></div>
+    <div class="receipt-row"><span>Pago</span><span>{{ pedido.metodo_pago }}{{ ' (POS)' if pedido.por_pos }}</span></div>
+    {% if pedido.numero_operacion %}<div class="receipt-row"><span>N° operación</span><span>{{ pedido.numero_operacion }}</span></div>{% endif %}
     {% if pedido.metodo_pago == 'Efectivo' %}
       <div class="receipt-row"><span>Recibido</span><span>{{ pedido.monto_recibido|soles }}</span></div>
       <div class="receipt-row"><span>Vuelto</span><span>{{ pedido.vuelto|soles }}</span></div>
@@ -44,7 +51,8 @@
   <hr>
 
   <div class="receipt-center">
-    ¡Gracias por visitarnos!<br>Te esperamos pronto en La Selva del Prado.
+    {{ negocio.mensaje_boleta or '¡Gracias por visitarnos!' }}<br>Te esperamos pronto en {{ negocio.nombre }}.
+    <div style="margin-top:.5rem; font-size:.7rem;">Comprobante interno de consumo. Solicita tu boleta o factura electrónica en caja.</div>
   </div>
 </article>
 {% endblock %}

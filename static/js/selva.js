@@ -83,6 +83,17 @@
     dlgConfirm.showModal();
   }, true);
 
+  /* Copiar un texto: data-copiar="…" */
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copiar]');
+    if (!b) return;
+    const texto = b.querySelector('span'), antes = b.dataset.antes || texto.textContent;
+    b.dataset.antes = antes;
+    try { await navigator.clipboard.writeText(b.dataset.copiar); texto.textContent = 'Copiado'; }
+    catch (err) { window.prompt('Copia este mensaje:', b.dataset.copiar); }
+    setTimeout(() => { texto.textContent = antes; }, 2500);
+  });
+
   /* Sincronización en vivo del salón (paneles de meseros y caja).
      Si cambia algo, la página se recarga sola salvo que el usuario esté escribiendo. */
   const vivo = document.querySelector('[data-live-url]');
@@ -125,7 +136,7 @@
         if (firma === null) { firma = data.firma; return; }
         if (data.firma !== firma) {
           firma = data.firma;
-          sonar();
+          if (vivo.dataset.liveSilencio === undefined) sonar();
           if (ocupado()) { if (banner) banner.classList.add('is-visible'); }
           else setTimeout(() => location.reload(), 450);
         }
@@ -135,7 +146,7 @@
       }
     };
     revisar();
-    setInterval(revisar, 8000);
+    setInterval(revisar, Number(vivo.dataset.liveCada) || 8000);
   }
 
   /* Pestañas accesibles con recuerdo en la URL (#pestaña) */

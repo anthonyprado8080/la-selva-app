@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secretos: nunca subirlos a git
+instance/secret_key
+CLAVES_NUEVAS.txt
+.env
+
+# IDE (IntelliJ / PyCharm / VS Code)
+.idea/
+.vscode/
+
+# Base de datos: contiene hashes de claves y ventas; se sube al servidor aparte
+instance/*.db
+
+# Paquete para subir al servidor (lleva la base de datos)
+publicar-la-selva.zip
+
+# Herramientas de Claude en esta PC: no son parte de la web
+.claude/

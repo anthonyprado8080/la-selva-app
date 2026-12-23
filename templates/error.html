@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ titulo }} · {{ negocio.nombre }}{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+
+{% block content %}
+<div class="card fade-in">
+  <div class="thanks">
+    <div class="error-code" aria-hidden="true">{{ codigo }}</div>
+    <h1 class="page-title">{{ titulo }}</h1>
+    <p class="page-desc" style="margin-inline:auto;">{{ mensaje }}</p>
+    <div class="thanks-actions">
+      {% if inicio_rol %}
+        <a href="{{ inicio_rol }}" class="btn btn-primary btn-block">{{ icon('arrow-right') }} Ir a mi panel</a>
+      {% elif session.get('mesa_id') %}
+        <a href="{{ url_for('ver_carta') }}" class="btn btn-primary btn-block">{{ icon('book-open') }} Volver a la carta</a>
+      {% else %}
+        <a href="{{ url_for('sitio.menu_publico') }}" class="btn btn-primary btn-block">{{ icon('book-open') }} Ver la carta</a>
+      {% endif %}
+      <a href="{{ url_for('home') }}" class="btn btn-block">{{ icon('home') }} Página de inicio</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

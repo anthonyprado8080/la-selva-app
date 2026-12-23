@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Salón · La Selva del Prado{% endblock %}
+{% block title %}Salón · {{ negocio.nombre }}{% endblock %}
 
 {% block content %}
-{% set ns = namespace(ocupadas=0, abiertas=0, por_cobrar=0, productos=0) %}
+{% set ns = namespace(ocupadas=0, abiertas=0, por_cobrar=0, productos=0, reservadas=0) %}
 {% for mesa in mesas %}
-  {% if cuentas[mesa.id] %}{% set ns.ocupadas = ns.ocupadas + 1 %}{% endif %}
+  {% if cuentas[mesa.id] %}{% set ns.ocupadas = ns.ocupadas + 1 %}{% elif mesa.reservada or reservas_hoy.get(mesa.id) %}{% set ns.reservadas = ns.reservadas + 1 %}{% endif %}
   {% for c in cuentas[mesa.id] %}
     {% set ns.abiertas = ns.abiertas + 1 %}
     {% set ns.por_cobrar = ns.por_cobrar + c.total %}
@@ -15,7 +15,6 @@
 
 <div class="page-head">
   <div>
-    <span class="eyebrow">{{ icon('clipboard') }} {% if rol == 'mesero' %}Turno de {{ mesero_nombre|title }}{% else %}Vista de salón{% endif %}</span>
     <h1 class="page-title">Salón</h1>
     <p class="page-desc">Toca «Tomar pedido» en una mesa para cargar productos. Los pedidos que hacen los clientes aparecen aquí solos.</p>
   </div>
@@ -34,7 +33,7 @@
   <div class="kpi kpi-hero">
     <div class="kpi-label">{{ icon('grid') }} Mesas ocupadas</div>
     <div class="kpi-value">{{ ns.ocupadas }} <span style="font-size:1rem; font-weight:600; color:var(--selva-200);">de {{ mesas|length }}</span></div>
-    <div class="kpi-meta">{{ mesas|length - ns.ocupadas }} libres para recibir clientes</div>
+    <div class="kpi-meta">{{ mesas|length - ns.ocupadas - ns.reservadas }} libres{% if ns.reservadas %} · {{ ns.reservadas }} reservada{{ 's' if ns.reservadas > 1 }}{% endif %}</div>
   </div>
   <div class="kpi">
     <div class="kpi-label">{{ icon('users') }} Cuentas abiertas</div>
@@ -53,12 +52,39 @@
   </div>
 </div>
 
+{% if listas %}
+  <section class="card ready-card mb-2" aria-labelledby="listas-title">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="listas-title">{{ icon('bell') }} Listo para llevar a la mesa</h2>
+        <p class="card-sub">Cocina ya terminó {{ listas|length }} {{ 'pedido' if listas|length == 1 else 'pedidos' }}. Márcalo al entregarlo.</p>
+      </div>
+    </div>
+    <div class="ready-list">
+      {% for c in listas %}
+        <div class="ready-item">
+          <div class="table-num"><div><small>Mesa</small><strong>{{ c.mesa.numero }}</strong></div></div>
+          <div class="grow">
+            <strong>{% for d in c.detalles %}{{ d.cantidad }}× {{ d.plato.nombre if d.plato else 'Producto' }}{{ ', ' if not loop.last }}{% endfor %}</strong>
+            <small class="muted">Pedido a las {{ c.fecha_hora.strftime('%H:%M') }} · {{ c.origen }}{% if c.observacion %} · Nota: {{ c.observacion }}{% endif %}</small>
+          </div>
+          <form method="POST" action="{{ url_for('cocina.avanzar', comanda_id=c.id) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+            <input type="hidden" name="desde" value="Listo">
+            <button type="submit" class="btn btn-sm btn-accent">{{ icon('check') }} Entregado</button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
 {% if mesas %}
   <div class="toolbar">
     <div class="chips" role="toolbar" aria-label="Filtrar mesas">
       <button type="button" class="chip" data-filtro="todas" aria-pressed="true">Todas <small>{{ mesas|length }}</small></button>
       <button type="button" class="chip" data-filtro="ocupada" aria-pressed="false"><span class="dot" style="color:var(--ambar-500)"></span> Con pedidos <small>{{ ns.ocupadas }}</small></button>
-      <button type="button" class="chip" data-filtro="libre" aria-pressed="false"><span class="dot" style="color:var(--ok-700)"></span> Libres <small>{{ mesas|length - ns.ocupadas }}</small></button>
+      <button type="button" class="chip" data-filtro="libre" aria-pressed="false"><span class="dot" style="color:var(--ok-700)"></span> Libres <small>{{ mesas|length - ns.ocupadas - ns.reservadas }}</small></button>
+      {% if ns.reservadas %}<button type="button" class="chip" data-filtro="reservada" aria-pressed="false"><span class="dot" style="color:var(--info-700)"></span> Reservadas <small>{{ ns.reservadas }}</small></button>{% endif %}
     </div>
   </div>
 
@@ -66,21 +92,33 @@
     {% for mesa in mesas %}
       {% set lista = cuentas[mesa.id] %}
       {% set total_mesa = lista|sum(attribute='total') %}
-      <article class="table-card {{ 'is-busy' if lista else 'is-free' }}" data-estado="{{ 'ocupada' if lista else 'libre' }}">
+      {% set estado_mesa = 'ocupada' if lista else ('reservada' if mesa.reservada or reservas_hoy.get(mesa.id) else 'libre') %}
+      <article class="table-card {{ {'ocupada': 'is-busy', 'reservada': 'is-reserved', 'libre': 'is-free'}[estado_mesa] }}" data-estado="{{ estado_mesa }}">
         <header class="table-card-head">
           <div class="table-num"><div><small>Mesa</small><strong>{{ mesa.numero }}</strong></div></div>
           <div class="table-card-info">
             {% if lista %}
               <span class="badge badge-warn"><span class="dot"></span> Con pedidos</span>
               <span style="display:block; margin-top:.3rem;">{{ lista|length }} {{ 'cuenta' if lista|length == 1 else 'cuentas' }} · <strong class="table-card-total">{{ total_mesa|soles }}</strong></span>
+            {% elif estado_mesa == 'reservada' %}
+              <span class="badge badge-info"><span class="dot"></span> Reservada</span>
             {% else %}
               <span class="badge badge-ok"><span class="dot"></span> Libre</span>
             {% endif %}
+            <small class="table-meta">{{ icon('users') }} {{ mesa.capacidad }} · {{ mesa.ubicacion }}</small>
           </div>
           <a href="{{ url_for('atender_mesa', mesa_id=mesa.id) }}" class="btn btn-primary btn-sm">{{ icon('plus') }} Tomar pedido</a>
         </header>
 
         <div class="table-card-body">
+          {% for r in reservas_hoy.get(mesa.id, []) %}
+            <a class="reserva-aviso" href="{{ url_for('reservas.ver', reserva_id=r.id) }}">
+              {{ icon('calendar') }}
+              <span><strong>{{ r.fecha_hora.strftime('%H:%M') }} · {{ r.titular }}</strong><small>{{ r.personas|length }} {{ 'persona' if r.personas|length == 1 else 'personas' }} · {{ r.unidades }} {{ 'plato' if r.unidades == 1 else 'platos' }}</small></span>
+              {{ icon('arrow-right') }}
+            </a>
+          {% endfor %}
+          {% if lista %}<a class="btn btn-sm btn-block" href="{{ url_for('reservas.mesa', mesa_id=mesa.id) }}">{{ icon('users') }} Controlar por persona</a>{% endif %}
           {% for cuenta in lista %}
             <div class="account">
               <div class="account-head">
@@ -97,9 +135,9 @@
                     {% set nombre_plato = det.plato.nombre if det.plato else 'Producto' %}
                     <div class="line">
                       <span class="line-qty">{{ det.cantidad }}×</span>
-                      <span class="line-name">{{ nombre_plato }}<small>{{ det.hora_pedido.strftime('%H:%M') if det.hora_pedido else '' }}</small></span>
+                      <span class="line-name">{{ nombre_plato }}{% if det.nota %} <em class="ticket-indicacion">{{ det.nota }}</em>{% endif %}<small>{{ det.hora_pedido.strftime('%H:%M') if det.hora_pedido else '' }}</small></span>
                       <span class="line-amount">{{ (det.cantidad * det.precio_unitario)|soles }}</span>
-                      <form method="POST" action="{{ url_for('editar_detalle', detalle_id=det.id) }}" class="line-tools">
+                      <form method="POST" action="{{ url_for('editar_detalle', detalle_id=det.id) }}" class="line-tools"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                         <input type="hidden" name="volver" value="mesero">
                         <button type="submit" name="accion" value="restar" title="Quitar uno" aria-label="Quitar un {{ nombre_plato }}">{{ icon('minus') }}</button>
                         <button type="submit" name="accion" value="sumar" title="Agregar uno" aria-label="Agregar un {{ nombre_plato }}">{{ icon('plus') }}</button>
@@ -113,21 +151,38 @@
                   <a href="{{ url_for('separar_cuenta', pedido_id=cuenta.id, volver='mesero') }}" class="btn btn-xs">{{ icon('scissors') }} Separar</a>
                   <details class="rename">
                     <summary class="btn btn-xs btn-ghost">{{ icon('pencil') }} {{ 'Renombrar' if cuenta.nombre_cuenta else 'Poner nombre' }}</summary>
-                    <form method="POST" action="{{ url_for('renombrar_cuenta', pedido_id=cuenta.id) }}" class="rename-form">
+                    <form method="POST" action="{{ url_for('renombrar_cuenta', pedido_id=cuenta.id) }}" class="rename-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                       <input type="hidden" name="volver" value="mesero">
                       <label class="sr-only" for="nombre-{{ cuenta.id }}">Nombre de la cuenta</label>
                       <input type="text" id="nombre-{{ cuenta.id }}" name="nombre" maxlength="{{ largo_nombre }}" class="input input-sm" placeholder="Nombre del cliente" value="{{ cuenta.nombre_cuenta or '' }}">
                       <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
                     </form>
                   </details>
-                  {% if rol == 'admin' %}
+                  {% if rol in ('admin', 'cajero') %}
                     <a href="{{ url_for('admin_dashboard', pedido=cuenta.id) }}#cobros" class="btn btn-xs btn-accent" style="margin-left:auto;">{{ icon('wallet') }} Cobrar</a>
                   {% endif %}
                 </div>
               </div>
             </div>
           {% else %}
-            <p class="table-free-note">Mesa disponible. Puedes tomar el pedido aquí o el cliente puede pedir con la clave de la mesa.</p>
+            {% if mesa.reservada %}
+              <p class="table-free-note">{{ icon('calendar') }} Reservada{% if mesa.nota_reserva %}: <strong>{{ mesa.nota_reserva }}</strong>{% endif %}.</p>
+              <form method="POST" action="{{ url_for('reservar_mesa', mesa_id=mesa.id) }}" class="reserve-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                <input type="hidden" name="volver" value="mesero">
+                <button type="submit" class="btn btn-xs">{{ icon('x') }} Liberar reserva</button>
+              </form>
+            {% else %}
+              <p class="table-free-note">{{ 'Mesa libre hasta que llegue la reserva.' if estado_mesa == 'reservada' else 'Mesa disponible.' }} Puedes tomar el pedido aquí o el cliente puede pedir con la clave de la mesa.</p>
+              <details class="rename">
+                <summary class="btn btn-xs btn-ghost">{{ icon('calendar') }} Apartar sin platos</summary>
+                <form method="POST" action="{{ url_for('reservar_mesa', mesa_id=mesa.id) }}" class="rename-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                  <input type="hidden" name="volver" value="mesero">
+                  <label class="sr-only" for="reserva-{{ mesa.id }}">A nombre de</label>
+                  <input type="text" id="reserva-{{ mesa.id }}" name="nota" maxlength="80" class="input input-sm" placeholder="Ej. Familia Ríos · 2:00 p. m.">
+                  <button type="submit" class="btn btn-sm btn-primary">Reservar</button>
+                </form>
+              </details>
+            {% endif %}
           {% endfor %}
         </div>
       </article>
@@ -138,7 +193,7 @@
     <div class="empty">
       <span class="empty-icon">{{ icon('grid') }}</span>
       <strong>Aún no hay mesas registradas</strong>
-      <p>El administrador debe crear las mesas desde «Caja y gestión → Equipo y mesas».</p>
+      <p>El administrador debe crear las mesas desde «Caja y gestión → Mesas».</p>
     </div>
   </div>
 {% endif %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_reserva_campos.html" import campos_reserva %}
+{% block title %}Reservas · {{ negocio.nombre }}{% endblock %}
+
+{% macro tarjeta(r) %}
+  <a class="reserva-fila" href="{{ url_for('reservas.ver', reserva_id=r.id) }}">
+    <span class="reserva-hora"><strong>{{ r.fecha_hora.strftime('%H:%M') }}</strong><small>{{ r.fecha_hora.strftime('%d/%m') }}</small></span>
+    <span class="reserva-datos">
+      <strong>{{ r.titular }}</strong>
+      <small>Mesa {{ r.mesa.numero }} · {{ r.personas|length }} {{ 'persona' if r.personas|length == 1 else 'personas' }} · {{ r.unidades }} {{ 'plato' if r.unidades == 1 else 'platos' }}</small>
+      {% if r.fecha_hora < ahora %}<span class="badge badge-warn">Ya pasó la hora</span>{% elif not r.unidades %}<span class="badge badge-info">Faltan los platos</span>{% endif %}
+    </span>
+    <span class="reserva-total">{{ r.total|soles }}</span>
+    {{ icon('arrow-right') }}
+  </a>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Reservas</h1>
+    <p class="page-desc">Registra a quien organiza y envíale su código: cada persona de su grupo entra a tu web, elige sus platos y aquí los ves con su nombre.</p>
+  </div>
+</div>
+
+<div class="reservas-layout">
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2 class="card-title">{{ icon('calendar') }} Hoy</h2><span class="tab-count">{{ hoy|length }}</span></div>
+      {% for r in hoy %}{{ tarjeta(r) }}{% else %}<p class="card-body muted">No hay reservas para hoy.</p>{% endfor %}
+    </section>
+    <section class="card">
+      <div class="card-head"><h2 class="card-title">{{ icon('clock') }} Próximos días</h2><span class="tab-count">{{ proximas|length }}</span></div>
+      {% for r in proximas %}{{ tarjeta(r) }}{% else %}<p class="card-body muted">Nada agendado por ahora.</p>{% endfor %}
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">{{ icon('plus') }} Nueva reserva</h2></div>
+    <div class="card-body">
+      {% if mesas %}
+      <form method="POST" action="{{ url_for('reservas.nueva') }}" class="form-grid"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+        {{ campos_reserva(mesas, hoy=ahora.strftime('%Y-%m-%d')) }}
+        <div class="field span-all"><label class="label" for="r-personas">Invitados <span class="label-hint">(opcional, uno por línea)</span></label>
+          <textarea id="r-personas" name="personas" class="textarea" rows="3" placeholder="Ana&#10;Luis&#10;Carmen"></textarea>
+          <span class="hint">Puedes dejarlo vacío: cada invitado se anota solo al entrar con el código.</span></div>
+        <div class="span-all"><button type="submit" class="btn btn-primary btn-block">{{ icon('check') }} Guardar y obtener el código</button></div>
+      </form>
+      {% else %}<p class="muted">Primero crea las mesas en «Caja y gestión → Mesas».</p>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_reserva_campos.html" import campos_reserva %}
+{% set en_mesa = reserva is none %}
+{% block title %}{{ 'Mesa ' ~ mesa.numero ~ ' por persona' if en_mesa else 'Reserva de ' ~ reserva.titular }} · {{ negocio.nombre }}{% endblock %}
+
+{% block content %}
+{% set csrf %}<input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">{% endset %}
+{% set unidades = personas|sum(attribute='unidades') %}
+{% set tono = {'Pendiente': 'badge-neutral', 'En preparación': 'badge-warn', 'Listo': 'badge-info', 'Entregado': 'badge-ok', 'Agotado': 'badge-err'} %}
+{% set texto_estado = {'Pendiente': 'En cola', 'En preparación': 'Preparando', 'Listo': 'Listo', 'Entregado': 'Entregado', 'Agotado': 'Agotado'} %}
+
+<div class="page-head">
+  <div>
+    {% if en_mesa %}
+      <h1 class="page-title">Mesa {{ mesa.numero }}, por persona</h1>
+      <p class="page-desc">Agrega, quita o cambia los platos de cada uno. Cocina y la cuenta se actualizan al momento.</p>
+    {% else %}
+      <h1 class="page-title">{{ reserva.titular }}</h1>
+      <p class="page-desc">{{ reserva.fecha_hora.strftime('%d/%m/%Y') }} a las {{ reserva.fecha_hora.strftime('%H:%M') }} · Mesa {{ mesa.numero }}{% if reserva.telefono %} · <a href="tel:{{ reserva.telefono|replace(' ', '') }}">{{ reserva.telefono }}</a>{% endif %}{% if reserva.nota %} · {{ reserva.nota }}{% endif %}</p>
+    {% endif %}
+  </div>
+  <div class="page-head-actions">
+    <span class="live-pill" data-live-url="{{ url_for('api_estado_salon') if en_mesa else url_for('reservas.estado', reserva_id=reserva.id) }}" role="status"><span class="dot"></span><span data-live-text>En vivo</span></span>
+    <a href="{{ url_for('panel_mesero' if en_mesa else 'reservas.lista') }}" class="btn btn-sm">{{ icon('arrow-left') }} {{ 'Salón' if en_mesa else 'Reservas' }}</a>
+  </div>
+</div>
+<div class="sync-banner" id="sync-banner" role="status"><span>{{ icon('bell') }} {{ 'Hubo cambios en la mesa o en cocina.' if en_mesa else 'Alguien del grupo eligió o cambió sus platos.' }}</span><button type="button" class="btn btn-sm btn-accent" onclick="location.reload()">Ver cambios</button></div>
+{% if not en_mesa %}
+<section class="compartir">
+  <div>
+    <h2>Que cada uno elija desde su celular</h2>
+    <p>Entran a tu web, tocan «Mi reserva» y escriben el código. Cada persona pone su nombre y elige.</p>
+    {% if solo_esta_pc %}<p class="compartir-aviso">{{ icon('alert') }} Esta es la copia de tu computadora. Para que el grupo pueda entrar, registra la reserva en tu web publicada.</p>{% endif %}
+  </div>
+  <dl class="codigos">
+    <div><dt>Código del grupo</dt><dd>{{ reserva.codigo }}</dd></div>
+    <div><dt>Código de {{ reserva.titular }}, que organiza</dt><dd>{{ reserva.codigo_organizador }}</dd></div>
+  </dl>
+  <div class="compartir-botones">
+    <a class="btn btn-accent" href="{{ mensajes.wa_organizador }}" target="_blank" rel="noopener">{{ icon('message') }} Enviar a quien organiza</a>
+    <button type="button" class="btn btn-on-dark" data-copiar="{{ mensajes.grupo }}">{{ icon('clipboard') }} <span>Copiar mensaje para el grupo</span></button>
+  </div>
+</section>
+{% endif %}
+
+<div class="personas-layout">
+  <div>
+    <div class="personas-barra">
+      <strong>{% if en_mesa %}{{ personas|length }} {{ 'persona' if personas|length == 1 else 'personas' }}{% else %}{{ personas|selectattr('lineas')|list|length }} de {{ personas|length }} ya {{ 'eligieron' if personas|length > 1 else 'eligió' }}{% endif %}</strong>
+      <button type="button" class="btn btn-primary" data-carta="persona">{{ icon('plus') }} Agregar persona</button>
+    </div>
+    {% if sin_pedir %}
+      <div class="sin-pedir"><span>Aún no piden:</span>{% for nombre in sin_pedir %}<button type="button" class="chip" data-carta="persona" data-persona="{{ nombre }}">{{ icon('plus') }} {{ nombre }}</button>{% endfor %}</div>
+    {% endif %}
+    <div class="personas-grid">
+      {% for p in personas %}
+        <article class="account persona" id="persona-{{ p.id }}">
+          <header class="account-head">
+            <span class="avatar">{{ p.nombre|inicial }}</span>
+            <div class="account-head-main"><strong>{{ p.nombre }}</strong><small>{{ 'Organiza · ' if p.organiza }}{{ p.unidades }} {{ 'producto' if p.unidades == 1 else 'productos' }}</small></div>
+            <span class="account-total">{{ p.total|soles }}</span>
+          </header>
+          <div class="account-body">
+            {% for x in p.lineas %}
+              <div class="persona-linea">
+                <img class="plato-mini" src="{{ x.imagen|foto }}" alt="" loading="lazy" width="52" height="52">
+                <div class="persona-plato"><strong>{{ x.nombre }}</strong>
+                  {% if x.nota %}<em class="ticket-indicacion">{{ x.nota }}</em>{% endif %}
+                  <small>{{ (x.cantidad * x.precio)|soles }}{% if x.estado %} <span class="badge {{ tono[x.estado] }}">{{ texto_estado[x.estado] }}</span>{% endif %}</small></div>
+                <form method="POST" action="{{ accion_url }}" class="persona-botones">{{ csrf }}
+                  <input type="hidden" name="linea_id" value="{{ x.id }}">
+                  <span class="line-tools">
+                    <button type="submit" name="accion" value="restar" aria-label="Quitar un {{ x.nombre }} a {{ p.nombre }}" title="Quitar uno"
+                      {% if en_mesa and x.estado in ('En preparación', 'Listo', 'Entregado') %}data-confirm="«{{ x.nombre }}» de {{ p.nombre }} ya está {{ {'En preparación': 'en preparación', 'Listo': 'listo', 'Entregado': 'entregado'}[x.estado] }}. Se descontará de su cuenta y quedará en el registro de anulaciones." data-confirm-title="¿Quitar uno?" data-confirm-accept="Quitar"{% elif x.cantidad == 1 %}data-confirm="Se quitará {{ x.nombre }} de {{ p.nombre }}." data-confirm-title="¿Quitar este plato?" data-confirm-accept="Quitar"{% endif %}>{{ icon('minus' if x.cantidad > 1 else 'trash') }}</button>
+                    <b>{{ x.cantidad }}</b>
+                    <button type="submit" name="accion" value="sumar" aria-label="Agregar otro {{ x.nombre }} a {{ p.nombre }}" title="Agregar uno">{{ icon('plus') }}</button>
+                  </span>
+                  <button type="button" class="btn btn-xs" data-carta="cambiar" data-id="{{ x.id }}" data-persona="{{ p.nombre }}" data-plato="{{ x.nombre }}" data-cantidad="{{ x.cantidad }}" data-nota="{{ x.nota or '' }}">{{ icon('swap') }} Cambiar</button>
+                </form>
+              </div>
+            {% else %}<p class="muted persona-vacia">Aún no elige.</p>{% endfor %}
+            <div class="account-actions">
+              <button type="button" class="btn btn-sm btn-accent" data-carta="agregar" data-id="{{ p.id }}" data-persona="{{ p.nombre }}">{{ icon('plus') }} Agregar platos</button>
+              <details class="rename">
+                <summary class="btn btn-xs btn-ghost">{{ icon('pencil') }} Nombre</summary>
+                <form method="POST" action="{{ accion_url }}" class="rename-form">{{ csrf }}
+                  <input type="hidden" name="accion" value="renombrar"><input type="hidden" name="persona_id" value="{{ p.id }}">
+                  <input type="text" name="nombre" maxlength="{{ largo_nombre }}" class="input input-sm" value="{{ p.nombre }}" aria-label="Nombre de {{ p.nombre }}" required>
+                  <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
+                </form>
+              </details>
+              {% if en_mesa %}
+                <a href="{{ url_for('separar_cuenta', pedido_id=p.id, volver='mesero') }}" class="btn btn-xs btn-ghost">{{ icon('scissors') }} Pasar a otro</a>
+                {% if rol in ('admin', 'cajero') %}<a href="{{ url_for('admin_dashboard', pedido=p.id) }}#cobros" class="btn btn-xs btn-ghost">{{ icon('wallet') }} Cobrar</a>{% endif %}
+              {% else %}
+                <form method="POST" action="{{ accion_url }}">{{ csrf }}<input type="hidden" name="persona_id" value="{{ p.id }}">
+                  <button type="submit" name="accion" value="quitar_persona" class="btn btn-xs btn-ghost" data-confirm="{{ p.nombre }} y sus platos saldrán de la reserva." data-confirm-title="¿Quitar a esta persona?" data-confirm-accept="Quitar">{{ icon('x') }} No viene</button></form>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      {% else %}
+        <div class="card empty"><span class="empty-icon">{{ icon('users') }}</span><strong>Todavía no hay nadie aquí</strong><p>Agrega a la primera persona y lo que va a pedir.</p></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <aside class="personas-lado stack">
+    <section class="card">
+      <div class="card-head"><h2 class="card-title">{{ icon('clipboard') }} Toda la mesa</h2></div>
+      <div class="card-body">
+        <ul class="resumen-platos">{% for nombre, n in resumen %}<li><b>{{ n }}</b><span>{{ nombre }}</span></li>{% else %}<li class="muted">Sin platos todavía.</li>{% endfor %}</ul>
+        <div class="resumen-total"><span>Total</span><strong>{{ total|soles }}</strong></div>
+        {% if not en_mesa %}
+          <form method="POST" action="{{ url_for('reservas.llegaron', reserva_id=reserva.id) }}" class="mt-2">{{ csrf }}
+            <button type="submit" class="btn btn-primary btn-lg btn-block" {{ 'disabled' if not unidades }}
+              data-confirm="Se abrirá una cuenta por persona en la mesa {{ mesa.numero }} y {{ unidades }} {{ 'producto saldrá' if unidades == 1 else 'productos saldrán' }} a cocina ahora.{% if cuentas_en_mesa %} Atención: esa mesa ya tiene {{ cuentas_en_mesa }} {{ 'cuenta abierta' if cuentas_en_mesa == 1 else 'cuentas abiertas' }}; si un nombre coincide, sus platos se sumarán a esa cuenta.{% endif %}" data-confirm-title="¿Abrir la mesa?" data-confirm-accept="Enviar a cocina">{{ icon('send') }} Ya llegaron: enviar a cocina</button>
+          </form>
+          <p class="hint mt-1">Hasta entonces nada llega a cocina ni a caja.</p>
+          <form method="POST" action="{{ url_for('reservas.alternar_elecciones', reserva_id=reserva.id) }}" class="mt-2">{{ csrf }}
+            <button type="submit" class="btn btn-block">{{ icon('lock' if reserva.abierta else 'refresh') }} {{ 'Cerrar elecciones del grupo' if reserva.abierta else 'Dejar que elijan otra vez' }}</button></form>
+        {% endif %}
+      </div>
+    </section>
+    {% if not en_mesa %}
+      <details class="card rename">
+        <summary class="card-head"><span class="card-title">{{ icon('pencil') }} Datos de la reserva</span></summary>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('reservas.guardar_datos', reserva_id=reserva.id) }}" class="form-grid">{{ csrf }}
+            {{ campos_reserva(mesas, r=reserva) }}
+            <div class="span-all"><button type="submit" class="btn btn-primary btn-block">{{ icon('check') }} Guardar cambios</button></div>
+          </form>
+          <form method="POST" action="{{ url_for('reservas.cancelar', reserva_id=reserva.id) }}" class="mt-2">{{ csrf }}
+            <button type="submit" class="btn btn-danger btn-block" data-confirm="La reserva de {{ reserva.titular }} se cancelará con todos sus platos." data-confirm-title="¿Cancelar la reserva?" data-confirm-accept="Cancelar reserva">{{ icon('ban') }} Cancelar reserva</button></form>
+        </div>
+      </details>
+    {% endif %}
+  </aside>
+</div>
+
+{% set nombre_obligatorio_con_platos = en_mesa %}
+{% include '_dialogo_carta.html' %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/personas.js') }}" defer></script>
+{% endblock %}

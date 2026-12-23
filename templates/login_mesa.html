@@ -1,23 +1,18 @@
 {% extends "auth_base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Ingresar a mi mesa · La Selva del Prado{% endblock %}
+{% block title %}Ingresar a mi mesa · {{ negocio.nombre }}{% endblock %}
 
-{% block aside_eyebrow %}Carta digital{% endblock %}
 {% block aside_title %}Pide sin esperar, desde tu mesa{% endblock %}
 {% block aside_text %}Tu pedido llega a cocina en el momento y se suma a la cuenta de tu mesa. Pagas al final, en caja.{% endblock %}
-{% block aside_tips %}
-  <li>{{ icon('key') }}<span>La clave está en la tarjeta de tu mesa.</span></li>
-  <li>{{ icon('users') }}<span>¿Vienen en grupo? Cada persona puede pedir a su propio nombre y pagar por separado.</span></li>
-  <li>{{ icon('bell') }}<span>Si necesitas ayuda, llama a cualquiera de nuestros meseros.</span></li>
-{% endblock %}
 
-{% block eyebrow %}{{ icon('utensils') }} Comensales{% endblock %}
+{% block auth_clase %}auth-mesa{% endblock %}
+{% block aside_imagen %}<div class="auth-foto"><img src="{{ url_for('static', filename='img/portada/pescado-frito-selvatico.jpg') }}" alt="" width="717" height="616"></div>{% endblock %}
 {% block heading %}Ingresa a tu mesa{% endblock %}
-{% block lead %}Elige el número de tu mesa y escribe su clave para abrir la carta.{% endblock %}
+{% block lead %}Elige tu mesa y escribe la clave que está en su tarjeta.{% endblock %}
 
 {% block form %}
   {% if mesas %}
-    <form action="{{ url_for('login_mesa') }}" method="POST" class="auth-form">
+    <form action="{{ url_for('login_mesa') }}" method="POST" class="auth-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
       <fieldset class="field" style="border:0; padding:0; margin:0;">
         <legend class="label" style="margin-bottom:.5rem;">Número de mesa</legend>
         <div class="tile-grid">
@@ -38,9 +33,9 @@
         </div>
       </div>
 
-      <button type="submit" class="btn btn-primary btn-lg btn-block">Abrir la carta {{ icon('arrow-right') }}</button>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Abrir la carta</button>
     </form>
-    <p class="auth-note">{{ icon('info') }}<span>¿No encuentras la clave? Pídesela a tu mesero; él también puede tomar tu pedido directamente.</span></p>
+    <p class="auth-note"><span>¿No encuentras la clave? Pídesela a tu mesero; él también puede tomar tu pedido directamente.</span></p>
   {% else %}
     <div class="card mt-3">
       <div class="empty">

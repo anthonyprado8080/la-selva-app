@@ -1,17 +1,11 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Carta · Mesa {{ mesa_numero }} · La Selva del Prado{% endblock %}
+{% block title %}Carta · Mesa {{ mesa_numero }} · {{ negocio.nombre }}{% endblock %}
 {% block page_class %}page-carta{% endblock %}
 
 {% block content %}
-{% set es_personal = rol in ('mesero', 'admin') %}
+{% set es_personal = rol in ('mesero', 'cajero', 'admin') %}
 {% set FOTO_RESPALDO = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80' %}
-{% set secciones = [
-  ('Comida', 'Platos de fondo', 'Recetas amazónicas y criollas, preparadas al momento.', 'utensils', comidas),
-  ('Bebida', 'Bebidas', 'Jugos de frutas de la selva, refrescos y más.', 'cup', bebidas),
-  ('Golosinas', 'Golosinas y snacks', 'Algo para picar mientras disfrutas.', 'candy', golosinas),
-  ('Piscina', 'Piscina', 'Entradas y servicios del área de piscina.', 'waves', piscina)
-] %}
 
 <section class="carta-hero">
   <div class="carta-hero-main">
@@ -19,7 +13,7 @@
     <div>
       {% if es_personal %}
         <h1>Tomando pedido</h1>
-        <p>Estás cargando productos a la Mesa {{ mesa_numero }}{% if rol == 'mesero' %} como <strong>{{ mesero_nombre }}</strong>{% endif %}.</p>
+        <p>Estás cargando productos a la Mesa {{ mesa_numero }}{% if rol != 'admin' %} como <strong>{{ mesero_nombre }}</strong>{% endif %}.</p>
       {% else %}
         <h1>Nuestra carta</h1>
         <p>Elige lo que quieras y envíalo a cocina. Pagas al final, en caja.</p>
@@ -27,8 +21,8 @@
     </div>
   </div>
   {% if es_personal %}
-    <a href="{{ url_for('logout') if rol == 'mesero' else url_for('admin_dashboard') }}" class="btn btn-on-dark">
-      {{ icon('arrow-left') }} {{ 'Volver al salón' if rol == 'mesero' else 'Volver a caja' }}
+    <a href="{{ url_for('logout') }}" class="btn">
+      {{ icon('arrow-left') }} {{ 'Volver a caja' if rol == 'admin' else 'Volver al salón' }}
     </a>
   {% endif %}
 </section>
@@ -36,8 +30,8 @@
 <div class="carta-nav">
   <div class="chips" role="toolbar" aria-label="Filtrar por categoría">
     <button type="button" class="chip" data-cat="all" aria-pressed="true">{{ icon('grid') }} Todo</button>
-    {% for clave, titulo, _, ico, lista in secciones if lista %}
-      <button type="button" class="chip" data-cat="{{ clave }}" aria-pressed="false">{{ icon(ico) }} {{ titulo }} <small>{{ lista|length }}</small></button>
+    {% for cat, lista in secciones %}
+      <button type="button" class="chip" data-cat="{{ cat.nombre }}" aria-pressed="false">{{ icon(cat.icono) }} {{ cat.titulo }} <small>{{ lista|length }}</small></button>
     {% endfor %}
   </div>
   <label class="input-icon carta-search">
@@ -48,19 +42,20 @@
 </div>
 
 <div class="carta-layout">
-  <form id="order-form" action="{{ url_for('enviar_pedido') }}" method="POST">
-    {% for clave, titulo, descripcion, ico, lista in secciones if lista %}
-      <section class="menu-section" data-section="{{ clave }}" aria-labelledby="sec-{{ clave }}">
+  <form id="order-form" action="{{ url_for('enviar_pedido') }}" method="POST"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+    {% for cat, lista in secciones %}
+      {% set clave, titulo = cat.nombre, cat.titulo %}
+      <section class="menu-section" data-section="{{ clave }}" aria-labelledby="sec-{{ cat.id }}">
         <div class="menu-section-head">
-          <h2 id="sec-{{ clave }}">{{ titulo }}</h2>
-          <p>{{ descripcion }}</p>
+          <h2 id="sec-{{ cat.id }}">{{ titulo }}</h2>
+          {% if cat.descripcion %}<p>{{ cat.descripcion }}</p>{% endif %}
         </div>
         <div class="menu-grid">
           {% for plato in lista %}
-            {% set img = plato.imagen if plato.imagen and plato.imagen.startswith('http') else url_for('static', filename='uploads/' ~ (plato.imagen or '')) %}
+            {% set img = plato.imagen|foto %}
             {% set nombre_plato = (plato.nombre|capitalize if plato.nombre.islower() else plato.nombre)|trim %}
             <article class="dish" id="plato-{{ plato.id }}" data-search="{{ plato.nombre|lower }} {{ (plato.descripcion or '')|lower }}"
-                     data-id="{{ plato.id }}" data-cat="{{ clave }}" data-cat-label="{{ titulo }}" data-nombre="{{ nombre_plato }}"
+                     data-id="{{ plato.id }}" data-cat="{{ clave }}" data-cat-label="{{ titulo }}" data-nombre="{{ nombre_plato }}" data-bebida="{{ 'true' if cat.es_bebida else 'false' }}"
                      data-desc="{{ plato.descripcion or '' }}" data-precio="{{ plato.precio }}" data-img="{{ img }}"
                      data-popular="{{ 'true' if plato.id in populares else 'false' }}">
               <div class="dish-media" data-ver>
@@ -75,6 +70,7 @@
               <div class="dish-body">
                 <h3 class="dish-name"><button type="button" class="dish-name-btn" data-ver aria-haspopup="dialog">{{ nombre_plato }}</button></h3>
                 {% if plato.descripcion %}<p class="dish-desc">{{ plato.descripcion }}</p>{% endif %}
+                {% if plato.presentacion %}<span class="dish-presentacion">{{ plato.presentacion }}</span>{% endif %}
                 <div class="dish-foot">
                   <span class="dish-price">{{ plato.precio|soles }}</span>
                   <div class="qty is-empty" data-qty>
@@ -99,7 +95,7 @@
       </div>
     </div>
 
-    {% if not (comidas or bebidas or golosinas or piscina) %}
+    {% if not secciones %}
       <div class="card">
         <div class="empty">
           <span class="empty-icon">{{ icon('book-open') }}</span>
@@ -122,7 +118,7 @@
       </div>
       <div class="card-body">
         <div id="order-lines" class="order-lines">
-          <div class="order-empty">{{ icon('utensils') }}Toca <strong>Agregar</strong> en cualquier plato para empezar tu pedido.</div>
+          <div class="order-empty">{{ icon('utensils') }}Toca <strong>+</strong> en cualquier plato para empezar tu pedido.</div>
         </div>
 
         <div class="order-total"><span>Total del pedido</span><strong id="order-total">S/ 0.00</strong></div>
@@ -156,12 +152,44 @@
           </div>
         </fieldset>
 
+        <div class="field mt-2">
+          <label class="label" for="observacion">Nota para cocina <span class="label-hint">(opcional)</span></label>
+          <input type="text" id="observacion" name="observacion" form="order-form" maxlength="200" class="input" placeholder="Ej. sin ají, la limonada con poca azúcar" autocomplete="off">
+        </div>
+
         <button type="submit" form="order-form" id="btn-enviar" class="btn btn-primary btn-lg btn-block mt-3" disabled>
           {{ icon('send') }} <span id="btn-enviar-text">Enviar a cocina</span>
         </button>
         <p class="order-legal">{{ icon('info') }}<span>El pedido se suma a la cuenta elegida. {% if not es_personal %}Pagas al final, en caja.{% endif %}</span></p>
       </div>
     </section>
+
+    {# ---------- Seguimiento de lo enviado a cocina ---------- #}
+    {% if seguimiento %}
+      <section class="card" aria-labelledby="seguimiento-title">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="seguimiento-title">{{ icon('chef-hat') }} Tus pedidos en curso</h2>
+            <p class="card-sub">Se actualiza al recargar la página.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <ol class="tracking">
+            {% for c in seguimiento %}
+              {% set paso = {'Pendiente': 1, 'En preparación': 2, 'Listo': 3}.get(c.estado, 3) %}
+              <li class="tracking-item">
+                <div class="tracking-head">
+                  <strong>{{ c.fecha_hora.strftime('%H:%M') }}</strong>
+                  <span class="badge {{ {'Pendiente': 'badge-neutral', 'En preparación': 'badge-warn', 'Listo': 'badge-ok'}[c.estado] }}"><span class="dot"></span> {{ {'Pendiente': 'Recibido en cocina', 'En preparación': 'En preparación', 'Listo': 'Listo, ya sale'}[c.estado] }}</span>
+                </div>
+                <div class="tracking-bar" aria-hidden="true"><span style="width: {{ paso * 33.4 }}%"></span></div>
+                <small class="muted">{% for d in c.detalles %}{{ d.cantidad }}× {{ d.plato.nombre if d.plato else 'Producto' }}{{ ', ' if not loop.last }}{% endfor %}</small>
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+      </section>
+    {% endif %}
 
     {# ---------- Cuenta de la mesa ---------- #}
     <section class="card" aria-labelledby="mesa-cuenta-title">
@@ -194,7 +222,7 @@
                         <span class="line-name">{{ d.plato.nombre if d.plato else 'Producto retirado' }}</span>
                         <span class="line-amount">{{ (d.cantidad * d.precio_unitario)|soles }}</span>
                         {% if es_personal %}
-                          <form action="{{ url_for('editar_detalle', detalle_id=d.id) }}" method="POST" class="line-tools">
+                          <form action="{{ url_for('editar_detalle', detalle_id=d.id) }}" method="POST" class="line-tools"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                             <input type="hidden" name="volver" value="carta">
                             <button type="submit" name="accion" value="restar" title="Quitar uno" aria-label="Quitar uno">{{ icon('minus') }}</button>
                             <button type="submit" name="accion" value="sumar" title="Agregar uno" aria-label="Agregar uno">{{ icon('plus') }}</button>
@@ -206,7 +234,7 @@
                   {% if es_personal %}
                     <div class="bill-mini-actions">
                       <a href="{{ url_for('separar_cuenta', pedido_id=c.id, volver='carta') }}" class="btn btn-sm">{{ icon('scissors') }} Separar</a>
-                      {% if rol == 'admin' %}
+                      {% if rol in ('admin', 'cajero') %}
                         <a href="{{ url_for('admin_dashboard', pedido=c.id) }}#cobros" class="btn btn-sm btn-accent">{{ icon('wallet') }} Cobrar</a>
                       {% endif %}
                     </div>
@@ -216,7 +244,7 @@
             {% endfor %}
           </div>
           {% if not es_personal %}
-            <p class="order-legal">{{ icon('wallet') }}<span>Para pagar, acércate a caja o pide la cuenta a tu mesero. Aceptamos efectivo, Yape/Plin y tarjeta.</span></p>
+            <p class="order-legal">{{ icon('wallet') }}<span>Para pagar, acércate a caja o pide la cuenta a tu mesero. Aceptamos efectivo, Yape/Plin, tarjeta y transferencia.</span></p>
           {% endif %}
         {% else %}
           <div class="empty" style="padding:1.25rem .5rem;">
@@ -270,7 +298,7 @@
 
 {% if rol == 'admin' %}
   <dialog class="modal" id="dlg-foto" aria-labelledby="dlg-foto-title">
-    <form id="form-foto" method="POST" enctype="multipart/form-data">
+    <form id="form-foto" method="POST" enctype="multipart/form-data"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
       <input type="hidden" name="volver" value="carta">
       <div class="modal-head">
         <div><h2 id="dlg-foto-title">Cambiar foto</h2><p class="card-sub" id="dlg-foto-nombre"></p></div>
@@ -413,12 +441,10 @@
   const sheet = document.getElementById('dlg-plato');
   const platos = Array.from(document.querySelectorAll('.dish'));
   const inputDe = (id) => form.querySelector('.qty-val[data-id="' + id + '"]');
-  const ACOMPANA = {
-    Comida: { cats: ['Bebida'], titulo: 'Acompáñalo con una bebida' },
-    Bebida: { cats: ['Comida', 'Golosinas'], titulo: 'Va muy bien con' },
-    Golosinas: { cats: ['Bebida'], titulo: 'Para acompañar' },
-    Piscina: { cats: ['Golosinas', 'Bebida'], titulo: 'Para disfrutar en la piscina' },
-  };
+  /* Sugerencias: con un plato se ofrecen bebidas; con una bebida, algo de comer. */
+  const reglaPara = (dish) => dish.dataset.bebida === 'true'
+    ? { filtro: (p) => p.dataset.bebida !== 'true', titulo: 'Va muy bien con' }
+    : { filtro: (p) => p.dataset.bebida === 'true', titulo: 'Acompáñalo con una bebida' };
   let actual = null, cant = 1, enPedido = 0;
 
   function pintarFicha() {
@@ -436,13 +462,13 @@
   }
 
   function pintarSugerencias() {
-    const regla = ACOMPANA[actual.dataset.cat];
+    const regla = reglaPara(actual);
     const caja = document.getElementById('sheet-sugerencias');
     const lista = document.getElementById('sheet-sug-lista');
     lista.innerHTML = '';
     if (!regla) { caja.hidden = true; return; }
     const candidatos = platos
-      .filter((p) => p !== actual && regla.cats.includes(p.dataset.cat))
+      .filter((p) => p !== actual && regla.filtro(p))
       .sort((a, b) => (b.dataset.popular === 'true') - (a.dataset.popular === 'true'))
       .slice(0, 3);
     caja.hidden = candidatos.length === 0;

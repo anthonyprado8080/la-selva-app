@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Cocina · {{ negocio.nombre }}{% endblock %}
+{% block page_class %}page-wide{% endblock %}
+
+{% block content %}
+{% set info = {
+  'Pendiente': ('Por preparar', 'Llegaron a cocina; empieza por la más antigua.', 'clock', 'Empezar', 'btn-primary', 'flame'),
+  'En preparación': ('En preparación', 'Avisa al salón cuando esté lista.', 'flame', 'Listo', 'btn-accent', 'bell'),
+  'Listo': ('Listo para llevar', 'Esperando que el mesero la recoja.', 'bell', 'Entregado', '', 'check'),
+} %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Comandas del turno</h1>
+    <p class="page-desc">Las comandas aparecen solas en el orden en que llegan. Toca «Empezar» al prepararla y «Listo» cuando salga.</p>
+  </div>
+  <div class="page-head-actions">
+    <span class="live-pill" data-live-url="{{ url_for('cocina.api_estado') }}" role="status"><span class="dot"></span><span data-live-text>En vivo</span></span>
+    <a href="{{ url_for('cocina.pantalla') }}" class="btn btn-sm">{{ icon('refresh') }} Actualizar</a>
+  </div>
+</div>
+
+<div class="sync-banner" id="sync-banner" role="status">
+  <span>{{ icon('bell') }} Llegó una comanda nueva.</span>
+  <button type="button" class="btn btn-sm btn-accent" onclick="location.reload()">Ver comandas</button>
+</div>
+
+<div class="kitchen-board">
+  {% for estado, lista in columnas.items() %}
+    {% set titulo, ayuda, ico, accion, clase_btn, ico_btn = info[estado] %}
+    <section class="kitchen-col kitchen-{{ loop.index }}" aria-labelledby="col-{{ loop.index }}">
+      <header class="kitchen-col-head">
+        <h2 id="col-{{ loop.index }}">{{ icon(ico) }} {{ titulo }}</h2>
+        <span class="tab-count">{{ lista|length }}</span>
+      </header>
+      <p class="kitchen-col-help">{{ ayuda }}</p>
+      {% for c in lista %}
+        {% set espera = c.fecha_hora|minutos_desde %}
+        <article class="ticket {{ 'is-late' if estado != 'Listo' and espera >= 20 else ('is-warn' if estado != 'Listo' and espera >= 12) }}">
+          <header class="ticket-head">
+            <div class="table-num"><div><small>Mesa</small><strong>{{ c.mesa.numero }}</strong></div></div>
+            <div class="grow">
+              <strong>Comanda #{{ '%04d'|format(c.id) }}</strong>
+              <small>{{ c.fecha_hora.strftime('%H:%M') }} · {{ c.origen }}</small>
+            </div>
+            <span class="ticket-time" title="Minutos desde que llegó">{{ icon('clock') }} {{ espera }} min</span>
+          </header>
+          <ul class="ticket-lines">
+            {% for d in c.lineas_cocina %}
+              <li><span class="ticket-qty">{{ d.cantidad }}</span><span>{{ d.plato.nombre if d.plato else 'Producto' }}{% if d.pedido and d.pedido.nombre_cuenta %}<small> · {{ d.pedido.nombre_cuenta }}</small>{% endif %}{% if d.nota %}<em class="ticket-indicacion">{{ d.nota }}</em>{% endif %}</span></li>
+            {% endfor %}
+            {% set otros = c.detalles|length - c.lineas_cocina|length %}
+            {% if otros %}<li class="ticket-extra">+ {{ otros }} {{ 'producto' if otros == 1 else 'productos' }} de barra o caja</li>{% endif %}
+          </ul>
+          {% if c.observacion %}<p class="ticket-note">{{ icon('info') }} {{ c.observacion }}</p>{% endif %}
+          <form method="POST" action="{{ url_for('cocina.avanzar', comanda_id=c.id) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+            <input type="hidden" name="desde" value="{{ estado }}">
+            <button type="submit" class="btn btn-block {{ clase_btn }}">{{ icon(ico_btn) }} {{ accion }}</button>
+          </form>
+        </article>
+      {% else %}
+        <div class="kitchen-empty">{{ icon('check') }} Nada por aquí</div>
+      {% endfor %}
+    </section>
+  {% endfor %}
+</div>
+
+{% if entregadas %}
+  <details class="card mt-3 kitchen-history">
+    <summary class="card-head"><span class="card-title">{{ icon('archive') }} Entregadas recientemente</span><span class="muted small">{{ entregadas|length }}</span></summary>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Comanda</th><th>Mesa</th><th>Llegó</th><th>Entregada</th><th>Detalle</th></tr></thead>
+        <tbody>
+          {% for c in entregadas %}
+            <tr>
+              <td class="num">#{{ '%04d'|format(c.id) }}</td>
+              <td>Mesa {{ c.mesa.numero }}</td>
+              <td class="num">{{ c.fecha_hora.strftime('%H:%M') }}</td>
+              <td class="num">{{ c.actualizado.strftime('%H:%M') }}</td>
+              <td class="small">{% for d in c.detalles %}{{ d.cantidad }}× {{ d.plato.nombre if d.plato else 'Producto' }}{{ ', ' if not loop.last }}{% endfor %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+{% endif %}
+{% endblock %}

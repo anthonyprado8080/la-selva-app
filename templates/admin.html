@@ -1,28 +1,30 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Caja y gestión · La Selva del Prado{% endblock %}
+{% block title %}{{ 'Caja y gestión' if rol == 'admin' else 'Caja' }} · {{ negocio.nombre }}{% endblock %}
 
 {% block content %}
+{% set es_admin = rol == 'admin' %}
 {% set pedido_destino = request.args.get('pedido', '0')|int %}
 {% set ns = namespace(ocupadas=0, abiertas=0, por_cobrar=0) %}
 {% for mesa in mesas %}
   {% if cuentas[mesa.id] %}{% set ns.ocupadas = ns.ocupadas + 1 %}{% endif %}
   {% for c in cuentas[mesa.id] %}{% set ns.abiertas = ns.abiertas + 1 %}{% set ns.por_cobrar = ns.por_cobrar + c.total %}{% endfor %}
 {% endfor %}
-{% set metodos = [('Efectivo', 'c-efectivo', 'banknote'), ('Yape/Plin', 'c-yape', 'smartphone'), ('Tarjeta', 'c-tarjeta', 'credit-card')] %}
-{% set categorias = ['Comida', 'Bebida', 'Golosinas', 'Piscina'] %}
+{% set metodos = [('Efectivo', 'c-efectivo', 'banknote'), ('Yape/Plin', 'c-yape', 'smartphone'), ('Tarjeta', 'c-tarjeta', 'credit-card'), ('Transferencia', 'c-transfer', 'swap')] %}
 {% set FOTO_RESPALDO = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80' %}
 
 <div class="page-head">
   <div>
-    <span class="eyebrow">{{ icon('shield') }} Administración</span>
-    <h1 class="page-title">Caja y gestión</h1>
-    <p class="page-desc">Cobra las cuentas del salón, administra la carta y el equipo, y cierra la caja al final del turno.</p>
+    <h1 class="page-title">{{ 'Caja y gestión' if es_admin else 'Caja' }}</h1>
+    <p class="page-desc">{% if es_admin %}Cobra las cuentas del salón, administra la carta, las mesas y el equipo, y cierra la caja al final del turno.{% else %}Cobra las cuentas del salón, emite boletas y cierra la caja al final del turno.{% endif %}</p>
   </div>
   <div class="page-head-actions">
     <span class="live-pill" data-live-url="{{ url_for('api_estado_salon') }}" role="status"><span class="dot"></span><span data-live-text>En vivo</span></span>
-    <a href="{{ url_for('exportar_csv') }}" class="btn btn-sm" title="Descarga las ventas cobradas del turno en Excel/CSV">{{ icon('download') }} Ventas CSV</a>
-    <a href="{{ url_for('copia_seguridad') }}" class="btn btn-sm" title="Descarga una copia de la carta con sus fotos">{{ icon('archive') }} Copia de la carta</a>
+    <a href="{{ url_for('exportar_csv') }}" class="btn btn-sm" title="Descarga las ventas cobradas de hoy y ayer en Excel/CSV">{{ icon('download') }} Ventas CSV</a>
+    {% if es_admin %}
+      <a href="{{ url_for('reportes.index') }}" class="btn btn-sm">{{ icon('trending-up') }} Reportes</a>
+      <a href="{{ url_for('copia_seguridad') }}" class="btn btn-sm" title="Descarga una copia de la carta con sus fotos">{{ icon('archive') }} Copia de la carta</a>
+    {% endif %}
   </div>
 </div>
 
@@ -56,7 +58,7 @@
   </div>
   <div class="kpi">
     <div class="kpi-label">{{ icon('grid') }} Mesas ocupadas</div>
-    <div class="kpi-value">{{ ns.ocupadas }} <span style="font-size:1rem; font-weight:600; color:var(--tinta-500);">de {{ mesas|length }}</span></div>
+    <div class="kpi-value">{{ ns.ocupadas }} <span style="font-size:1rem; font-weight:600; color:var(--tinta-500);">de {{ mesas|selectattr('activa')|list|length }}</span></div>
     <div class="kpi-meta">{{ platos|selectattr('disponible')|list|length }} de {{ platos|length }} productos disponibles</div>
   </div>
 </div>
@@ -64,9 +66,13 @@
 <div class="tabs" role="tablist" aria-label="Secciones de administración" data-tabs>
   <button class="tab" role="tab" id="tab-cobros" aria-controls="panel-cobros" data-hash="cobros" data-default="true">{{ icon('wallet') }} Cobros <span class="tab-count">{{ ns.abiertas }}</span></button>
   <button class="tab" role="tab" id="tab-ventas" aria-controls="panel-ventas" data-hash="ventas">{{ icon('receipt') }} Ventas del turno <span class="tab-count">{{ pedidos_pagados|length }}</span></button>
-  <button class="tab" role="tab" id="tab-carta" aria-controls="panel-carta" data-hash="carta">{{ icon('book-open') }} Carta <span class="tab-count">{{ platos|length }}</span></button>
-  <button class="tab" role="tab" id="tab-equipo" aria-controls="panel-equipo" data-hash="equipo">{{ icon('users') }} Equipo y mesas</button>
-  <button class="tab" role="tab" id="tab-cierres" aria-controls="panel-cierres" data-hash="cierres">{{ icon('chart') }} Cierres de caja</button>
+  <button class="tab" role="tab" id="tab-cierres" aria-controls="panel-cierres" data-hash="cierres">{{ icon('archive') }} Cierres</button>
+  {% if es_admin %}
+    <button class="tab" role="tab" id="tab-carta" aria-controls="panel-carta" data-hash="carta">{{ icon('book-open') }} Carta <span class="tab-count">{{ platos|length }}</span></button>
+    <button class="tab" role="tab" id="tab-mesas" aria-controls="panel-mesas" data-hash="mesas">{{ icon('grid') }} Mesas <span class="tab-count">{{ mesas|length }}</span></button>
+    <button class="tab" role="tab" id="tab-equipo" aria-controls="panel-equipo" data-hash="equipo">{{ icon('users') }} Equipo <span class="tab-count">{{ meseros|selectattr('activo')|list|length }}</span></button>
+    <button class="tab" role="tab" id="tab-negocio" aria-controls="panel-negocio" data-hash="negocio">{{ icon('store') }} Negocio</button>
+  {% endif %}
 </div>
 
 {# =================================================== COBROS #}
@@ -77,7 +83,7 @@
     {% if lista %}
       <div class="cobros-mesa">
         <div class="cobros-mesa-head">
-          <div class="table-num" style="width:44px;height:44px;border-radius:12px;background:var(--selva-800);color:#fff;"><div><small>Mesa</small><strong style="font-size:1.2rem;color:var(--ambar-400);">{{ mesa.numero }}</strong></div></div>
+          <div class="table-num" style="width:54px;height:54px;border-radius:12px;background:var(--selva-800);color:#fff;"><div><small>Mesa</small><strong style="font-size:1.2rem;color:var(--ambar-400);">{{ mesa.numero }}</strong></div></div>
           <div>
             <h3>Mesa {{ mesa.numero }}</h3>
             <span class="muted small">{{ lista|length }} {{ 'cuenta' if lista|length == 1 else 'cuentas' }} por cobrar · {{ (lista|sum(attribute='total'))|soles }}</span>
@@ -102,12 +108,12 @@
                     <span class="line-qty">{{ det.cantidad }}×</span>
                     <span class="line-name">{{ nombre_plato }}</span>
                     <span class="line-amount">{{ (det.cantidad * det.precio_unitario)|soles }}</span>
-                    <form method="POST" action="{{ url_for('editar_detalle', detalle_id=det.id) }}" class="line-tools">
+                    <form method="POST" action="{{ url_for('editar_detalle', detalle_id=det.id) }}" class="line-tools"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                       <input type="hidden" name="volver" value="admin">
                       <button type="submit" name="accion" value="restar" title="Quitar uno" aria-label="Quitar un {{ nombre_plato }}">{{ icon('minus') }}</button>
                       <button type="submit" name="accion" value="sumar" title="Agregar uno" aria-label="Agregar un {{ nombre_plato }}">{{ icon('plus') }}</button>
                       <button type="submit" name="accion" value="eliminar" class="is-danger" title="Quitar de la cuenta" aria-label="Quitar {{ nombre_plato }}"
-                              data-confirm="Se quitarán {{ det.cantidad }} × {{ nombre_plato }} de la cuenta de {{ cuenta.etiqueta_cuenta }}." data-confirm-title="¿Quitar este producto?" data-confirm-accept="Quitar">{{ icon('trash') }}</button>
+                              data-confirm="Se quitarán {{ det.cantidad }} × {{ nombre_plato }} de la cuenta de {{ cuenta.etiqueta_cuenta }}. Quedará registrado en el reporte de anulaciones." data-confirm-title="¿Quitar este producto?" data-confirm-accept="Quitar">{{ icon('trash') }}</button>
                     </form>
                   </div>
                 {% endfor %}
@@ -116,8 +122,8 @@
                 <a href="{{ url_for('separar_cuenta', pedido_id=cuenta.id, volver='admin') }}" class="btn btn-xs">{{ icon('scissors') }} Separar cuenta</a>
               </div>
 
-              <form method="POST" action="{{ url_for('cobrar_pedido', pedido_id=cuenta.id) }}" class="pay-form" data-total="{{ '%.2f'|format(cuenta.total) }}">
-                <div class="segmented" role="radiogroup" aria-label="Método de pago">
+              <form method="POST" action="{{ url_for('cobrar_pedido', pedido_id=cuenta.id) }}" class="pay-form" data-total="{{ '%.2f'|format(cuenta.total) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                <div class="segmented segmented-4" role="radiogroup" aria-label="Método de pago">
                   {% for nombre, _, ico in metodos %}
                     <label><input type="radio" name="metodo_pago" value="{{ nombre }}" {% if loop.first %}checked{% endif %}><span>{{ icon(ico) }} {{ nombre }}</span></label>
                   {% endfor %}
@@ -134,13 +140,27 @@
                   </div>
                   <div class="quick-cash mt-1" data-quick></div>
                 </div>
-                <button type="submit" class="btn btn-accent btn-lg btn-block">{{ icon('receipt') }} Cobrar {{ cuenta.total|soles }} y emitir boleta</button>
+                <div class="segmented" role="radiogroup" aria-label="Dónde llega el Yape o Plin" data-canal-yape hidden>
+                  <label><input type="radio" name="canal_yape" value="celular" checked><span>{{ icon('smartphone') }} Al celular</span></label>
+                  <label><input type="radio" name="canal_yape" value="pos"><span>{{ icon('credit-card') }} Por el POS</span></label>
+                </div>
+                <fieldset class="pos-block" data-pos hidden disabled>
+                  <legend class="sr-only">Pago con el POS</legend>
+                  <input type="hidden" name="total_mostrado" value="{{ '%.2f'|format(cuenta.total) }}">
+                  <div class="pos-amount"><span>Escribe este monto en el POS</span><strong>{{ cuenta.total|soles }}</strong></div>
+                  <div class="field">
+                    <label class="label" for="operacion-{{ cuenta.id }}">N° de operación <span class="label-hint">(sale en el voucher; nunca el número de tarjeta)</span></label>
+                    <input type="text" id="operacion-{{ cuenta.id }}" name="numero_operacion" class="input" minlength="3" maxlength="{{ largo_operacion }}" pattern="\s*[A-Za-z0-9_\-]+\s*" title="Solo letras, números y guiones" autocomplete="off" required>
+                  </div>
+                  <label class="check"><input type="checkbox" name="pos_aprobado" value="1" required> El POS muestra el pago aprobado</label>
+                </fieldset>
+                <button type="submit" class="btn btn-accent btn-lg btn-block">{{ icon('receipt') }} <span data-texto-cobrar>Cobrar {{ cuenta.total|soles }} y emitir boleta</span></button>
               </form>
             </article>
           {% endfor %}
         </div>
       </div>
-    {% else %}
+    {% elif mesa.activa %}
       {% set _ = libres.append(mesa.numero) %}
     {% endif %}
   {% endfor %}
@@ -167,12 +187,12 @@
     <div class="card-head">
       <div>
         <h2 class="card-title">{{ icon('receipt') }} Ventas cobradas del turno</h2>
-        <p class="card-sub">{{ pedidos_pagados|length }} tickets · {{ ganancias|soles }}. Al cerrar la caja pasan al historial y el turno vuelve a S/ 0.00.</p>
+        <p class="card-sub">{{ pedidos_pagados|length }} tickets · {{ ganancias|soles }}. Al cerrar la caja pasan al historial y el turno vuelve a S/ 0.00.{% if total_pos %}<br><strong>Por el POS: {{ total_pos|soles }}</strong>. Compáralo con las ventas de CulqiPanel antes de cerrar.{% endif %}</p>
       </div>
       {% if pedidos_pagados %}
         <form method="POST" action="{{ url_for('limpiar_caja') }}"
-              data-confirm="Se registrará el cierre por {{ ganancias|soles }} ({{ pedidos_pagados|length }} tickets: efectivo {{ desglose_turno['Efectivo']|soles }}, Yape/Plin {{ desglose_turno['Yape/Plin']|soles }}, tarjeta {{ desglose_turno['Tarjeta']|soles }}) y la caja del turno volverá a S/ 0.00."
-              data-confirm-title="¿Cerrar la caja del turno?" data-confirm-accept="Cerrar caja">
+              data-confirm="Se registrará el cierre por {{ ganancias|soles }} ({{ pedidos_pagados|length }} tickets: {% for nombre, _, _ in metodos %}{{ nombre|lower }} {{ desglose_turno[nombre]|soles }}{{ ', ' if not loop.last }}{% endfor %}) y la caja del turno volverá a S/ 0.00."
+              data-confirm-title="¿Cerrar la caja del turno?" data-confirm-accept="Cerrar caja"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-primary">{{ icon('archive') }} Cerrar caja del turno</button>
         </form>
       {% endif %}
@@ -180,23 +200,25 @@
     {% if pedidos_pagados %}
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>Ticket</th><th>Hora</th><th>Mesa · cuenta</th><th>Atendió</th><th>Pago</th><th class="t-right">Total</th><th></th></tr></thead>
+          <thead><tr><th>Ticket</th><th>Hora</th><th>Mesa · cuenta</th><th>Atendió</th><th>Cobró</th><th>Pago</th><th class="t-right">Total</th><th></th></tr></thead>
           <tbody>
             {% for p in pedidos_pagados %}
               <tr>
                 <td class="num"><strong>#{{ '%06d'|format(p.id) }}</strong></td>
-                <td class="num">{{ p.fecha_hora.strftime('%H:%M') }}</td>
+                <td class="num">{{ p.momento_venta.strftime('%H:%M') }}</td>
                 <td>Mesa {{ p.mesa_asignada.numero }} · {{ p.etiqueta_cuenta }}</td>
                 <td>{{ p.mesero.nombre|title if p.mesero else '—' }}</td>
+                <td>{{ p.cobrado_por or '—' }}</td>
                 <td>
                   {% for nombre, clase, _ in metodos if nombre == p.metodo_pago %}<span class="method-badge"><i class="{{ clase }}"></i>{{ nombre }}</span>{% else %}{{ p.metodo_pago or '—' }}{% endfor %}
+                  {% if p.por_pos %}<br><small class="muted num">POS · op. {{ p.numero_operacion }}</small>{% endif %}
                 </td>
                 <td class="t-right num"><strong>{{ p.total|soles }}</strong></td>
                 <td class="t-right"><a href="{{ url_for('ver_boleta', pedido_id=p.id) }}" class="btn btn-xs">{{ icon('printer') }} Boleta</a></td>
               </tr>
             {% endfor %}
           </tbody>
-          <tfoot><tr><td colspan="5">Total del turno</td><td class="t-right num">{{ ganancias|soles }}</td><td></td></tr></tfoot>
+          <tfoot><tr><td colspan="6">Total del turno</td><td class="t-right num">{{ ganancias|soles }}</td><td></td></tr></tfoot>
         </table>
       </div>
     {% else %}
@@ -209,40 +231,86 @@
   </div>
 </section>
 
+{# =================================================== CIERRES #}
+<section class="tab-panel" id="panel-cierres" role="tabpanel" aria-labelledby="tab-cierres" hidden>
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">{{ icon('archive') }} Historial de cierres de caja</h2>
+        <p class="card-sub">Últimos {{ cierres|length }} cierres registrados.</p>
+      </div>
+    </div>
+    {% if cierres %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Cierre</th><th>Fecha y hora</th><th>Cerró</th><th class="t-right">Tickets</th><th class="t-right">Efectivo</th><th class="t-right">Yape/Plin</th><th class="t-right">Tarjeta</th><th class="t-right">Transf.</th><th class="t-right">Total</th><th class="t-right" title="Parte de tarjeta y Yape/Plin cobrada con el POS; ya está incluida en el total">Del total, por POS</th></tr></thead>
+          <tbody>
+            {% for c in cierres %}
+              <tr>
+                <td class="num"><strong>#{{ '%04d'|format(c.id) }}</strong></td>
+                <td class="num">{{ c.fecha_cierre.strftime('%d/%m/%Y · %H:%M') }}</td>
+                <td>{{ c.cerrado_por or '—' }}</td>
+                <td class="t-right num">{{ c.cantidad_tickets }}</td>
+                <td class="t-right num">{{ c.total_efectivo|soles }}</td>
+                <td class="t-right num">{{ c.total_yape_plin|soles }}</td>
+                <td class="t-right num">{{ c.total_tarjeta|soles }}</td>
+                <td class="t-right num">{{ (c.total_transferencia or 0)|soles }}</td>
+                <td class="t-right num"><strong>{{ c.total_general|soles }}</strong></td>
+                <td class="t-right num">{{ c.total_pos|soles if c.total_pos is not none else '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <span class="empty-icon">{{ icon('archive') }}</span>
+        <strong>Todavía no hay cierres</strong>
+        <p>Al final de cada turno, usa «Cerrar caja del turno» en Ventas del turno. Aquí quedará el resumen.</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if es_admin %}
 {# =================================================== CARTA #}
 <section class="tab-panel" id="panel-carta" role="tabpanel" aria-labelledby="tab-carta" hidden>
   <div class="toolbar">
     <div class="chips" role="toolbar" aria-label="Filtrar productos">
       <button type="button" class="chip" data-cat-filtro="all" aria-pressed="true">Todos <small>{{ platos|length }}</small></button>
       {% for cat in categorias %}
-        {% set n = platos|selectattr('categoria', 'equalto', cat)|list|length %}
-        {% if n %}<button type="button" class="chip" data-cat-filtro="{{ cat }}" aria-pressed="false">{{ cat }} <small>{{ n }}</small></button>{% endif %}
+        {% set n = platos|selectattr('categoria', 'equalto', cat.nombre)|list|length %}
+        {% if n %}<button type="button" class="chip" data-cat-filtro="{{ cat.nombre }}" aria-pressed="false">{{ cat.titulo }} <small>{{ n }}</small></button>{% endif %}
       {% endfor %}
     </div>
     <div class="flex gap-1 wrap">
       <label class="input-icon"><span class="sr-only">Buscar producto</span>{{ icon('search') }}<input type="search" class="input input-sm" id="buscar-plato" placeholder="Buscar producto" style="padding-left:2.4rem;"></label>
+      <button type="button" class="btn btn-sm" data-open-dialog="dlg-categorias">{{ icon('tag') }} Categorías</button>
       <button type="button" class="btn btn-primary btn-sm" data-open-dialog="dlg-nuevo-plato">{{ icon('plus') }} Nuevo producto</button>
     </div>
   </div>
 
+  {% set titulos = {} %}{% for c in categorias %}{% set _ = titulos.update({c.nombre: c.titulo}) %}{% endfor %}
   <div class="card">
     {% if platos %}
       <div class="table-wrap">
         <table class="table" id="tabla-platos">
           <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Estado</th><th class="t-right">Acciones</th></tr></thead>
           <tbody>
-            {% for plato in platos|sort(attribute='categoria') %}
-              {% set img = plato.imagen if plato.imagen and plato.imagen.startswith('http') else url_for('static', filename='uploads/' ~ (plato.imagen or '')) %}
+            {% for plato in platos|sort(attribute='nombre')|sort(attribute='categoria') %}
               <tr class="{{ '' if plato.disponible else 'is-muted' }}" data-cat="{{ plato.categoria }}" data-search="{{ plato.nombre|lower }} {{ (plato.descripcion or '')|lower }}">
                 <td>
                   <div class="prod-cell">
-                    <img class="prod-thumb" src="{{ img }}" alt="" loading="lazy" onerror="this.onerror=null;this.src='{{ FOTO_RESPALDO }}'">
-                    <div><strong>{{ plato.nombre }}</strong><small>{{ plato.descripcion or 'Sin descripción' }}</small></div>
+                    <img class="prod-thumb" src="{{ plato.imagen|foto }}" alt="" loading="lazy" onerror="this.onerror=null;this.src='{{ FOTO_RESPALDO }}'">
+                    <div><strong>{{ plato.nombre }}</strong><small>{{ plato.presentacion ~ ' · ' if plato.presentacion }}{{ plato.descripcion or 'Sin descripción' }}</small></div>
                   </div>
                 </td>
-                <td><span class="badge badge-neutral">{{ plato.categoria }}</span></td>
                 <td>
-                  <form method="POST" action="{{ url_for('editar_precio_plato', id=plato.id) }}" class="price-form">
+                  <span class="badge badge-neutral">{{ titulos.get(plato.categoria, plato.categoria) }}</span>
+                  {% if not plato.va_a_cocina %}<span class="badge badge-info" title="No pasa por cocina: se entrega directo">Directo</span>{% endif %}
+                </td>
+                <td>
+                  <form method="POST" action="{{ url_for('editar_precio_plato', id=plato.id) }}" class="price-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                     <label class="input-prefix"><span>S/</span>
                       <input type="number" step="0.10" min="0.10" name="nuevo_precio" value="{{ '%.2f'|format(plato.precio) }}" class="input input-sm" aria-label="Precio de {{ plato.nombre }}" required>
                     </label>
@@ -255,17 +323,18 @@
                 </td>
                 <td>
                   <div class="row-actions">
-                    <form method="POST" action="{{ url_for('toggle_plato', id=plato.id) }}">
+                    <form method="POST" action="{{ url_for('toggle_plato', id=plato.id) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                       <button type="submit" class="btn btn-xs" title="{{ 'Ocultarlo de la carta' if plato.disponible else 'Volver a mostrarlo en la carta' }}">
                         {{ icon('pause' if plato.disponible else 'play') }} {{ 'Agotar' if plato.disponible else 'Reponer' }}
                       </button>
                     </form>
                     <button type="button" class="btn btn-xs btn-icon" title="Editar" aria-label="Editar {{ plato.nombre }}"
                             data-editar-plato="{{ url_for('editar_plato', id=plato.id) }}" data-nombre="{{ plato.nombre }}" data-descripcion="{{ plato.descripcion or '' }}"
+                            data-presentacion="{{ plato.presentacion or '' }}" data-cocina="{{ '1' if plato.va_a_cocina else '0' }}"
                             data-categoria="{{ plato.categoria }}" data-precio="{{ '%.2f'|format(plato.precio) }}">{{ icon('pencil') }}</button>
                     <form method="POST" action="{{ url_for('eliminar_plato', id=plato.id) }}"
                           data-confirm="«{{ plato.nombre }}» se borrará de la carta. Si ya tiene ventas registradas, solo se marcará como agotado para no perder el historial."
-                          data-confirm-title="¿Eliminar este producto?" data-confirm-accept="Eliminar">
+                          data-confirm-title="¿Eliminar este producto?" data-confirm-accept="Eliminar"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                       <button type="submit" class="btn btn-xs btn-icon btn-danger" title="Eliminar" aria-label="Eliminar {{ plato.nombre }}">{{ icon('trash') }}</button>
                     </form>
                   </div>
@@ -286,152 +355,258 @@
   </div>
 </section>
 
-{# =================================================== EQUIPO Y MESAS #}
-<section class="tab-panel" id="panel-equipo" role="tabpanel" aria-labelledby="tab-equipo" hidden>
-  <div class="grid-2">
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">{{ icon('users') }} Meseros</h2>
-          <p class="card-sub">Cada mesero entra con su nombre y su clave.</p>
-        </div>
-      </div>
-      <div class="card-body">
-        <form method="POST" action="{{ url_for('agregar_mesero') }}" class="inline-form">
-          <label class="sr-only" for="nuevo-mesero">Nombre del mesero</label>
-          <input type="text" id="nuevo-mesero" name="nombre" maxlength="60" placeholder="Nombre" class="input" required>
-          <label class="sr-only" for="clave-mesero">Clave</label>
-          <input type="password" id="clave-mesero" name="password" minlength="4" placeholder="Clave (mín. 4)" class="input" autocomplete="new-password" required>
-          <button type="submit" class="btn btn-primary">{{ icon('plus') }} Agregar</button>
-        </form>
-
-        <ul class="list-rows mt-2">
-          {% for m in meseros %}
-            <li>
-              <span class="avatar {{ '' if m.activo else 'avatar-ambar' }}">{{ m.nombre|inicial }}</span>
-              <div class="grow">
-                <strong>{{ m.nombre|title }}</strong>
-                <small>{% if m.activo %}Puede ingresar{% else %}Sin acceso{% endif %}{% if m.fecha_creacion %} · desde {{ m.fecha_creacion.strftime('%d/%m/%Y') }}{% endif %}</small>
-              </div>
-              <span class="badge {{ 'badge-ok' if m.activo else 'badge-neutral' }}">{{ 'Activo' if m.activo else 'Inactivo' }}</span>
-              <details class="rename">
-                <summary class="btn btn-xs btn-ghost">{{ icon('key') }} Clave</summary>
-                <form method="POST" action="{{ url_for('cambiar_clave_mesero', id=m.id) }}" class="rename-form">
-                  <label class="sr-only" for="clave-m-{{ m.id }}">Nueva clave de {{ m.nombre }}</label>
-                  <input type="password" id="clave-m-{{ m.id }}" name="nueva_clave" minlength="4" class="input input-sm" placeholder="Nueva clave (mín. 4)" autocomplete="new-password" required>
-                  <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
-                </form>
-              </details>
-              <form method="POST" action="{{ url_for('toggle_mesero', id=m.id) }}" {% if m.activo %}data-confirm="{{ m.nombre|title }} ya no podrá ingresar al salón. Sus cuentas y ventas se conservan." data-confirm-title="¿Desactivar a {{ m.nombre|title }}?" data-confirm-accept="Desactivar"{% endif %}>
-                <button type="submit" class="btn btn-xs">{{ 'Desactivar' if m.activo else 'Activar' }}</button>
-              </form>
-            </li>
-          {% else %}
-            <li><p class="muted small">Aún no hay meseros. Agrega al primero con el formulario de arriba.</p></li>
-          {% endfor %}
-        </ul>
+{# =================================================== MESAS #}
+<section class="tab-panel" id="panel-mesas" role="tabpanel" aria-labelledby="tab-mesas" hidden>
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">{{ icon('grid') }} Mesas del local</h2>
+        <p class="card-sub">La clave va impresa en la tarjeta de cada mesa para que los clientes pidan desde su celular.</p>
       </div>
     </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">{{ icon('grid') }} Mesas del local</h2>
-          <p class="card-sub">La clave va impresa en la tarjeta de cada mesa para que los clientes pidan.</p>
-        </div>
-      </div>
-      <div class="card-body">
-        <form method="POST" action="{{ url_for('agregar_mesa') }}" class="inline-form">
-          <label class="sr-only" for="nueva-mesa">Número de mesa</label>
-          <input type="number" id="nueva-mesa" min="1" name="numero" placeholder="N° de mesa" class="input" style="flex:0 1 130px;" required>
-          <label class="sr-only" for="clave-mesa">Clave de la mesa</label>
-          <input type="text" id="clave-mesa" name="password" placeholder="Clave para clientes" class="input" autocomplete="off" required>
-          <button type="submit" class="btn btn-primary">{{ icon('plus') }} Crear mesa</button>
-        </form>
-
-        <ul class="list-rows mt-2">
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('agregar_mesa') }}" class="form-row"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+        <div class="field"><label class="label" for="nueva-mesa">N° de mesa</label><input type="number" id="nueva-mesa" min="1" max="999" name="numero" class="input" required></div>
+        <div class="field"><label class="label" for="nueva-cap">Personas</label><input type="number" id="nueva-cap" min="1" max="40" name="capacidad" value="4" class="input" required></div>
+        <div class="field"><label class="label" for="nueva-ubic">Ubicación</label><input type="text" id="nueva-ubic" name="ubicacion" maxlength="50" class="input" placeholder="Salón, terraza, piscina…" list="ubicaciones"></div>
+        <div class="field"><label class="label" for="clave-mesa">Clave para clientes</label><input type="text" id="clave-mesa" name="password" minlength="4" maxlength="6" placeholder="De 4 a 6 letras o números" title="De 4 a 6 letras o números" class="input" autocomplete="off" required></div>
+        <button type="submit" class="btn btn-primary">{{ icon('plus') }} Crear mesa</button>
+      </form>
+      <datalist id="ubicaciones"><option value="Salón"><option value="Terraza"><option value="Jardín"><option value="Zona de piscina"></datalist>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Mesa</th><th>Personas · ubicación</th><th>Estado</th><th class="t-right">Acciones</th></tr></thead>
+        <tbody>
           {% for mesa in mesas %}
             {% set n = cuentas[mesa.id]|length %}
-            <li>
-              <div class="table-num" style="width:42px;height:42px;border-radius:12px;"><div><strong style="font-size:1.15rem;">{{ mesa.numero }}</strong></div></div>
-              <div class="grow">
-                <strong>Mesa {{ mesa.numero }}</strong>
-                <small>{{ (n ~ (' cuenta abierta' if n == 1 else ' cuentas abiertas')) if n else 'Libre' }}</small>
-              </div>
-              <details class="rename">
-                <summary class="btn btn-xs btn-ghost">{{ icon('key') }} Cambiar clave</summary>
-                <form method="POST" action="{{ url_for('cambiar_clave_mesa', id=mesa.id) }}" class="rename-form">
-                  <label class="sr-only" for="clave-mesa-{{ mesa.id }}">Nueva clave de la mesa {{ mesa.numero }}</label>
-                  <input type="text" id="clave-mesa-{{ mesa.id }}" name="nueva_clave" class="input input-sm" placeholder="Nueva clave" autocomplete="off" required>
-                  <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
+            <tr class="{{ '' if mesa.activa else 'is-muted' }}">
+              <td><strong>Mesa {{ mesa.numero }}</strong></td>
+              <td>
+                <form method="POST" action="{{ url_for('editar_mesa', id=mesa.id) }}" class="price-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                  <input type="number" name="capacidad" min="1" max="40" value="{{ mesa.capacidad }}" class="input input-sm" style="width:72px" aria-label="Personas de la mesa {{ mesa.numero }}">
+                  <input type="text" name="ubicacion" maxlength="50" value="{{ mesa.ubicacion }}" class="input input-sm" style="width:140px" list="ubicaciones" aria-label="Ubicación de la mesa {{ mesa.numero }}">
+                  <button type="submit" class="btn btn-sm btn-icon" title="Guardar" aria-label="Guardar mesa {{ mesa.numero }}">{{ icon('check') }}</button>
                 </form>
-              </details>
-            </li>
+              </td>
+              <td>
+                {% if not mesa.activa %}<span class="badge badge-neutral">Fuera de servicio</span>
+                {% elif n %}<span class="badge badge-warn"><span class="dot"></span> {{ n }} {{ 'cuenta' if n == 1 else 'cuentas' }}</span>
+                {% elif mesa.reservada %}<span class="badge badge-info"><span class="dot"></span> Reservada</span>
+                {% else %}<span class="badge badge-ok"><span class="dot"></span> Libre</span>{% endif %}
+              </td>
+              <td>
+                <div class="row-actions">
+                  <details class="rename">
+                    <summary class="btn btn-xs btn-ghost">{{ icon('key') }} Clave</summary>
+                    <form method="POST" action="{{ url_for('cambiar_clave_mesa', id=mesa.id) }}" class="rename-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                      <label class="sr-only" for="clave-mesa-{{ mesa.id }}">Nueva clave de la mesa {{ mesa.numero }}</label>
+                      <input type="text" id="clave-mesa-{{ mesa.id }}" name="nueva_clave" minlength="4" maxlength="6" class="input input-sm" placeholder="Nueva clave (4 a 6)" title="De 4 a 6 letras o números" autocomplete="off" required>
+                      <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
+                    </form>
+                  </details>
+                  <form method="POST" action="{{ url_for('toggle_mesa', id=mesa.id) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-xs">{{ icon('pause' if mesa.activa else 'play') }} {{ 'Retirar' if mesa.activa else 'Habilitar' }}</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
           {% else %}
-            <li><p class="muted small">Crea las mesas del local para que los clientes puedan pedir.</p></li>
+            <tr><td colspan="4"><p class="muted small">Crea las mesas del local para que los clientes puedan pedir.</p></td></tr>
           {% endfor %}
-        </ul>
-      </div>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>
 
-{# =================================================== CIERRES #}
-<section class="tab-panel" id="panel-cierres" role="tabpanel" aria-labelledby="tab-cierres" hidden>
+{# =================================================== EQUIPO #}
+<section class="tab-panel" id="panel-equipo" role="tabpanel" aria-labelledby="tab-equipo" hidden>
   <div class="card">
     <div class="card-head">
       <div>
-        <h2 class="card-title">{{ icon('chart') }} Historial de cierres de caja</h2>
-        <p class="card-sub">Últimos {{ cierres|length }} cierres registrados.</p>
+        <h2 class="card-title">{{ icon('users') }} Equipo</h2>
+        <p class="card-sub">Cada persona entra con su nombre y su clave. El rol define qué ve: salón, cocina o caja.</p>
       </div>
     </div>
-    {% if cierres %}
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Cierre</th><th>Fecha y hora</th><th class="t-right">Tickets</th><th class="t-right">Efectivo</th><th class="t-right">Yape/Plin</th><th class="t-right">Tarjeta</th><th class="t-right">Total</th></tr></thead>
-          <tbody>
-            {% for c in cierres %}
-              <tr>
-                <td class="num"><strong>#{{ '%04d'|format(c.id) }}</strong></td>
-                <td class="num">{{ c.fecha_cierre.strftime('%d/%m/%Y · %H:%M') }}</td>
-                <td class="t-right num">{{ c.cantidad_tickets }}</td>
-                <td class="t-right num">{{ c.total_efectivo|soles }}</td>
-                <td class="t-right num">{{ c.total_yape_plin|soles }}</td>
-                <td class="t-right num">{{ c.total_tarjeta|soles }}</td>
-                <td class="t-right num"><strong>{{ c.total_general|soles }}</strong></td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('agregar_mesero') }}" class="form-row"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+        <div class="field"><label class="label" for="nuevo-mesero">Nombre</label><input type="text" id="nuevo-mesero" name="nombre" maxlength="60" class="input" required></div>
+        <div class="field"><label class="label" for="nuevo-rol">Rol</label>
+          <select id="nuevo-rol" name="rol" class="select">{% for clave, nombre in roles_personal.items() %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}</select>
+        </div>
+        <div class="field"><label class="label" for="clave-mesero">Clave</label><input type="password" id="clave-mesero" name="password" minlength="6" maxlength="6" placeholder="6 letras y números" title="6 caracteres, con letras y números" class="input" autocomplete="new-password" required></div>
+        <button type="submit" class="btn btn-primary">{{ icon('plus') }} Agregar</button>
+      </form>
+    </div>
+    <ul class="list-rows team-list">
+      {% for m in meseros %}
+        <li>
+          <span class="avatar {{ '' if m.activo else 'avatar-ambar' }}">{{ m.nombre|inicial }}</span>
+          <div class="grow">
+            <strong>{{ m.nombre|title }}</strong>
+            <small>{% if m.activo %}Puede ingresar{% else %}Sin acceso{% endif %}{% if m.ultimo_acceso %} · último ingreso {{ m.ultimo_acceso.strftime('%d/%m %H:%M') }}{% elif m.fecha_creacion %} · desde {{ m.fecha_creacion.strftime('%d/%m/%Y') }}{% endif %}</small>
+          </div>
+          <form method="POST" action="{{ url_for('cambiar_rol_mesero', id=m.id) }}" class="inline-select"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+            <label class="sr-only" for="rol-{{ m.id }}">Rol de {{ m.nombre }}</label>
+            <select id="rol-{{ m.id }}" name="rol" class="select select-sm" onchange="this.form.requestSubmit()">
+              {% for clave, nombre in roles_personal.items() %}<option value="{{ clave }}" {% if m.rol == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+            <noscript><button type="submit" class="btn btn-xs">Guardar</button></noscript>
+          </form>
+          <details class="rename">
+            <summary class="btn btn-xs btn-ghost">{{ icon('key') }} Clave</summary>
+            <form method="POST" action="{{ url_for('cambiar_clave_mesero', id=m.id) }}" class="rename-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+              <label class="sr-only" for="clave-m-{{ m.id }}">Nueva clave de {{ m.nombre }}</label>
+              <input type="password" id="clave-m-{{ m.id }}" name="nueva_clave" minlength="6" maxlength="6" class="input input-sm" placeholder="Nueva clave (6)" title="6 caracteres, con letras y números" autocomplete="new-password" required>
+              <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
+            </form>
+          </details>
+          <form method="POST" action="{{ url_for('toggle_mesero', id=m.id) }}" {% if m.activo %}data-confirm="{{ m.nombre|title }} ya no podrá ingresar. Sus cuentas y ventas se conservan." data-confirm-title="¿Desactivar a {{ m.nombre|title }}?" data-confirm-accept="Desactivar"{% endif %}><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-xs">{{ 'Desactivar' if m.activo else 'Activar' }}</button>
+          </form>
+        </li>
+      {% else %}
+        <li><p class="muted small">Aún no hay personal. Agrega a la primera persona con el formulario de arriba.</p></li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="grid-2 mt-3">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">{{ icon('shield') }} Mi clave de administración</h2>
+          <p class="card-sub">Al cambiarla se cierran las demás sesiones de administración abiertas en otros equipos.</p>
+        </div>
       </div>
-    {% else %}
-      <div class="empty">
-        <span class="empty-icon">{{ icon('chart') }}</span>
-        <strong>Todavía no hay cierres</strong>
-        <p>Al final de cada turno, usa «Cerrar caja del turno» en Ventas del turno. Aquí quedará el resumen.</p>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('cambiar_clave_admin') }}" class="stack"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+          <input type="text" name="usuario" value="admin" autocomplete="username" hidden>
+          <div class="field">
+            <label class="label" for="clave-actual">Clave actual</label>
+            <input type="password" id="clave-actual" name="clave_actual" class="input" autocomplete="current-password" required>
+          </div>
+          <div class="field">
+            <label class="label" for="clave-nueva">Nueva clave</label>
+            <input type="password" id="clave-nueva" name="clave_nueva" class="input" minlength="6" maxlength="6" autocomplete="new-password" required>
+          </div>
+          <div class="field">
+            <label class="label" for="clave-repetida">Repite la nueva clave</label>
+            <input type="password" id="clave-repetida" name="clave_repetida" class="input" minlength="6" maxlength="6" autocomplete="new-password" required>
+          </div>
+          <p class="hint">6 caracteres: letras, números y al menos un símbolo (# $ @ * !). Evita nombres, fechas o palabras del local.</p>
+          <button type="submit" class="btn btn-primary">{{ icon('key') }} Cambiar mi clave</button>
+        </form>
       </div>
-    {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">{{ icon('ban') }} Últimas anulaciones</h2>
+          <p class="card-sub">Productos quitados de cuentas abiertas. El detalle completo está en Reportes.</p>
+        </div>
+      </div>
+      {% if anulaciones %}
+        <ul class="list-rows audit-list">
+          {% for a in anulaciones %}
+            <li>
+              <div class="grow">
+                <strong>{{ a.cantidad }}× {{ a.producto }}</strong>
+                <small>{{ a.fecha.strftime('%d/%m %H:%M') }} · Mesa {{ a.mesa_numero }} · {{ a.usuario }}{% if a.motivo %} · {{ a.motivo }}{% endif %}</small>
+              </div>
+              <span class="num muted">−{{ a.importe|soles }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty"><span class="empty-icon">{{ icon('check') }}</span><strong>Sin anulaciones</strong><p>Aquí verás quién quitó productos de una cuenta y cuándo.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{# =================================================== NEGOCIO #}
+<section class="tab-panel" id="panel-negocio" role="tabpanel" aria-labelledby="tab-negocio" hidden>
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">{{ icon('store') }} Datos del negocio</h2>
+        <p class="card-sub">Se muestran en la página de inicio, en «Nosotros», en el pie de página y en las boletas. Deja vacío lo que no quieras mostrar.</p>
+      </div>
+      <a href="{{ url_for('sitio.nosotros') }}" class="btn btn-sm" target="_blank" rel="noopener">{{ icon('eye') }} Ver página</a>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('sitio.guardar_negocio') }}" class="form-grid"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+        {% for clave, etiqueta, ayuda, _, multilinea in campos_negocio %}
+          <div class="field {{ 'span-all' if multilinea }}">
+            <label class="label" for="neg-{{ clave }}">{{ etiqueta }}</label>
+            {% if multilinea %}
+              <textarea id="neg-{{ clave }}" name="{{ clave }}" class="textarea" rows="3" maxlength="2000">{{ negocio[clave] }}</textarea>
+            {% else %}
+              <input type="{{ 'email' if clave == 'correo' else ('url' if clave in ('maps_url', 'facebook', 'instagram', 'tiktok') else 'text') }}" id="neg-{{ clave }}" name="{{ clave }}" value="{{ negocio[clave] }}" class="input" maxlength="200">
+            {% endif %}
+            {% if ayuda %}<span class="hint">{{ ayuda }}</span>{% endif %}
+          </div>
+        {% endfor %}
+        <div class="span-all"><button type="submit" class="btn btn-primary">{{ icon('check') }} Guardar datos del negocio</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1.25rem;">
+    <div class="card-head" style="flex-wrap:wrap;">
+      <div style="flex:1 1 240px;">
+        <h2 class="card-title">{{ icon('mail') }} Correos suscritos ({{ suscriptores|length }})</h2>
+        <p class="card-sub">Personas que dejaron su correo en el pie de página. Descarga la lista para escribirles desde tu correo, con todos en copia oculta (CCO).</p>
+      </div>
+      {% if suscriptores %}<a href="{{ url_for('sitio.exportar_suscriptores') }}" class="btn btn-sm">{{ icon('download') }} Descargar lista</a>{% endif %}
+    </div>
+    <div class="card-body">
+      {% if suscriptores %}
+        <ul class="suscriptores">
+          {% for s in suscriptores %}
+            <li>
+              <span><strong>{{ s.correo }}</strong><small class="muted">{{ s.fecha.strftime('%d/%m/%Y') }}</small></span>
+              <form method="POST" action="{{ url_for('sitio.eliminar_suscriptor', suscriptor_id=s.id) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm" aria-label="Eliminar {{ s.correo }}" data-confirm="{{ s.correo }} dejará de estar en tu lista de novedades." data-confirm-title="¿Eliminar este correo?" data-confirm-accept="Eliminar">{{ icon('trash') }}</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Todavía no hay correos registrados.</p>
+      {% endif %}
+    </div>
   </div>
 </section>
 
 {# =================================================== DIÁLOGOS DE LA CARTA #}
+{% macro campos_producto(prefijo) %}
+  <div class="form-grid">
+    <div class="field span-all"><label class="label" for="{{ prefijo }}-nombre">Nombre</label><input type="text" id="{{ prefijo }}-nombre" name="nombre" maxlength="100" class="input" placeholder="Ej. Tacacho con cecina" required></div>
+    <div class="field"><label class="label" for="{{ prefijo }}-cat">Categoría</label>
+      <select id="{{ prefijo }}-cat" name="categoria" class="select" required>{% for cat in categorias %}<option value="{{ cat.nombre }}">{{ cat.titulo }}{{ ' (oculta)' if not cat.activa }}</option>{% endfor %}</select>
+    </div>
+    <div class="field"><label class="label" for="{{ prefijo }}-precio">Precio</label><div class="input-prefix"><span>S/</span><input type="number" id="{{ prefijo }}-precio" step="0.10" min="0.10" name="precio" class="input" placeholder="0.00" required></div></div>
+    <div class="field"><label class="label" for="{{ prefijo }}-pres">Presentación <span class="label-hint">(opcional)</span></label><input type="text" id="{{ prefijo }}-pres" name="presentacion" maxlength="40" class="input" placeholder="Ej. 1 litro, para 2 personas"></div>
+    <div class="field"><span class="label">Preparación</span>
+      <label class="check"><input type="checkbox" name="va_a_cocina" value="1" checked> Pasa por cocina</label>
+      <span class="hint">Desmarca lo que se entrega directo (gaseosas, agua, entradas).</span>
+    </div>
+    <div class="field span-all"><label class="label" for="{{ prefijo }}-desc">Descripción <span class="label-hint">(opcional)</span></label><textarea id="{{ prefijo }}-desc" name="descripcion" class="textarea" rows="2" maxlength="500" placeholder="Ingredientes o detalle que ayude al cliente a elegir"></textarea></div>
+    <div class="field span-all"><label class="label" for="{{ prefijo }}-foto">Foto <span class="label-hint">(opcional)</span></label><input type="file" id="{{ prefijo }}-foto" name="imagen" accept=".jpg,.jpeg,.png,.webp" class="input"><span class="hint">JPG, PNG o WEBP, de preferencia horizontal.</span></div>
+  </div>
+{% endmacro %}
+
 <dialog class="modal" id="dlg-nuevo-plato" aria-labelledby="dlg-nuevo-title">
-  <form method="POST" action="{{ url_for('agregar_plato') }}" enctype="multipart/form-data">
+  <form method="POST" action="{{ url_for('agregar_plato') }}" enctype="multipart/form-data"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
     <div class="modal-head">
       <div><h2 id="dlg-nuevo-title">Nuevo producto</h2><p class="card-sub">Aparecerá en la carta en cuanto lo guardes.</p></div>
       <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="Cerrar">{{ icon('x') }}</button>
     </div>
-    <div class="modal-body">
-      <div class="form-grid">
-        <div class="field span-all"><label class="label" for="np-nombre">Nombre</label><input type="text" id="np-nombre" name="nombre" class="input" placeholder="Ej. Tacacho con cecina" required></div>
-        <div class="field"><label class="label" for="np-cat">Categoría</label>
-          <select id="np-cat" name="categoria" class="select" required>{% for cat in categorias %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}</select>
-        </div>
-        <div class="field"><label class="label" for="np-precio">Precio</label><div class="input-prefix"><span>S/</span><input type="number" id="np-precio" step="0.10" min="0.10" name="precio" class="input" placeholder="0.00" required></div></div>
-        <div class="field span-all"><label class="label" for="np-desc">Descripción <span class="label-hint">(opcional)</span></label><textarea id="np-desc" name="descripcion" class="textarea" rows="2" placeholder="Ingredientes o detalle que ayude al cliente a elegir"></textarea></div>
-        <div class="field span-all"><label class="label" for="np-foto">Foto <span class="label-hint">(opcional)</span></label><input type="file" id="np-foto" name="imagen" accept=".jpg,.jpeg,.png,.webp" class="input"><span class="hint">JPG, PNG o WEBP, de preferencia horizontal.</span></div>
-      </div>
-    </div>
+    <div class="modal-body">{{ campos_producto('np') }}</div>
     <div class="modal-foot">
       <button type="button" class="btn" data-close-dialog>Cancelar</button>
       <button type="submit" class="btn btn-primary">{{ icon('check') }} Guardar producto</button>
@@ -440,28 +615,56 @@
 </dialog>
 
 <dialog class="modal" id="dlg-editar-plato" aria-labelledby="dlg-editar-title">
-  <form method="POST" enctype="multipart/form-data" id="form-editar-plato">
+  <form method="POST" enctype="multipart/form-data" id="form-editar-plato"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
     <div class="modal-head">
       <div><h2 id="dlg-editar-title">Editar producto</h2><p class="card-sub">Los cambios se ven al instante en la carta.</p></div>
       <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="Cerrar">{{ icon('x') }}</button>
     </div>
-    <div class="modal-body">
-      <div class="form-grid">
-        <div class="field span-all"><label class="label" for="ep-nombre">Nombre</label><input type="text" id="ep-nombre" name="nombre" class="input" required></div>
-        <div class="field"><label class="label" for="ep-cat">Categoría</label>
-          <select id="ep-cat" name="categoria" class="select" required>{% for cat in categorias %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}</select>
-        </div>
-        <div class="field"><label class="label" for="ep-precio">Precio</label><div class="input-prefix"><span>S/</span><input type="number" id="ep-precio" step="0.10" min="0.10" name="precio" class="input" required></div></div>
-        <div class="field span-all"><label class="label" for="ep-desc">Descripción</label><textarea id="ep-desc" name="descripcion" class="textarea" rows="2"></textarea></div>
-        <div class="field span-all"><label class="label" for="ep-foto">Reemplazar foto <span class="label-hint">(opcional)</span></label><input type="file" id="ep-foto" name="imagen" accept=".jpg,.jpeg,.png,.webp" class="input"></div>
-      </div>
-    </div>
+    <div class="modal-body">{{ campos_producto('ep') }}</div>
     <div class="modal-foot">
       <button type="button" class="btn" data-close-dialog>Cancelar</button>
       <button type="submit" class="btn btn-primary">{{ icon('check') }} Guardar cambios</button>
     </div>
   </form>
 </dialog>
+
+<dialog class="modal modal-wide" id="dlg-categorias" aria-labelledby="dlg-cat-title">
+  <div class="modal-head">
+    <div><h2 id="dlg-cat-title">Categorías de la carta</h2><p class="card-sub">Ordénalas, cámbiales el nombre u ocúltalas. Las vacías no se muestran a los clientes.</p></div>
+    <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="Cerrar">{{ icon('x') }}</button>
+  </div>
+  <div class="modal-body">
+    <ul class="cat-list">
+      {% for cat in categorias %}
+        {% set n = platos|selectattr('categoria', 'equalto', cat.nombre)|list|length %}
+        <li class="{{ '' if cat.activa else 'is-muted' }}">
+          <form method="POST" action="{{ url_for('sitio.editar_categoria', id=cat.id) }}" class="cat-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+            <input type="number" name="orden" value="{{ cat.orden }}" min="0" max="99" class="input input-sm" aria-label="Orden de {{ cat.titulo }}" title="Orden">
+            <select name="icono" class="select select-sm" aria-label="Icono de {{ cat.titulo }}">{% for ic in iconos_categoria %}<option value="{{ ic }}" {% if ic == cat.icono %}selected{% endif %}>{{ ic }}</option>{% endfor %}</select>
+            <input type="text" name="titulo" value="{{ cat.titulo }}" maxlength="60" class="input input-sm" aria-label="Nombre visible" required>
+            <input type="text" name="descripcion" value="{{ cat.descripcion or '' }}" maxlength="160" class="input input-sm" placeholder="Descripción corta" aria-label="Descripción de {{ cat.titulo }}">
+            <label class="check small"><input type="checkbox" name="es_bebida" value="1" {% if cat.es_bebida %}checked{% endif %}> Bebida</label>
+            <button type="submit" class="btn btn-sm btn-icon" title="Guardar" aria-label="Guardar {{ cat.titulo }}">{{ icon('check') }}</button>
+          </form>
+          <div class="cat-actions">
+            <span class="muted small">{{ n }} {{ 'producto' if n == 1 else 'productos' }}</span>
+            <form method="POST" action="{{ url_for('sitio.toggle_categoria', id=cat.id) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}"><button type="submit" class="btn btn-xs">{{ 'Ocultar' if cat.activa else 'Mostrar' }}</button></form>
+            {% if not n %}<form method="POST" action="{{ url_for('sitio.eliminar_categoria', id=cat.id) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}"><button type="submit" class="btn btn-xs btn-icon btn-danger" aria-label="Eliminar {{ cat.titulo }}">{{ icon('trash') }}</button></form>{% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+    <form method="POST" action="{{ url_for('sitio.agregar_categoria') }}" class="cat-form cat-new"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+      <input type="number" name="orden" value="{{ categorias|length + 1 }}" min="0" max="99" class="input input-sm" aria-label="Orden">
+      <select name="icono" class="select select-sm" aria-label="Icono">{% for ic in iconos_categoria %}<option value="{{ ic }}">{{ ic }}</option>{% endfor %}</select>
+      <input type="text" name="titulo" maxlength="50" class="input input-sm" placeholder="Nueva categoría" aria-label="Nombre de la nueva categoría" required>
+      <input type="text" name="descripcion" maxlength="160" class="input input-sm" placeholder="Descripción corta" aria-label="Descripción">
+      <label class="check small"><input type="checkbox" name="es_bebida" value="1"> Bebida</label>
+      <button type="submit" class="btn btn-sm btn-primary">{{ icon('plus') }} Crear</button>
+    </form>
+  </div>
+</dialog>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -478,6 +681,10 @@
     const caja = vuelto.closest('.change-box');
     const enviar = form.querySelector('button[type="submit"]');
     const rapidos = form.querySelector('[data-quick]');
+    const canalYape = form.querySelector('[data-canal-yape]');
+    const pos = form.querySelector('[data-pos]');
+    const textoCobrar = form.querySelector('[data-texto-cobrar]');
+    const textoNormal = textoCobrar.textContent;
 
     const sugerencias = [total];
     [10, 20, 50, 100, 200].forEach((b) => { const v = Math.ceil(total / b) * b; if (v > total && !sugerencias.includes(v)) sugerencias.push(v); });
@@ -490,7 +697,13 @@
     });
 
     function calcular() {
-      const efectivo = form.querySelector('input[name="metodo_pago"]:checked').value === 'Efectivo';
+      const metodo = form.querySelector('input[name="metodo_pago"]:checked').value;
+      const efectivo = metodo === 'Efectivo';
+      const yape = metodo === 'Yape/Plin';
+      const porPos = metodo === 'Tarjeta' || (yape && form.querySelector('input[name="canal_yape"]:checked').value === 'pos');
+      canalYape.hidden = !yape;
+      pos.hidden = pos.disabled = !porPos;
+      textoCobrar.textContent = porPos ? 'Registrar pago y emitir boleta' : textoNormal;
       bloque.hidden = !efectivo;
       recibido.disabled = !efectivo;
       const r = parseFloat(String(recibido.value).replace(',', '.'));
@@ -535,10 +748,10 @@
     f.action = b.dataset.editarPlato;
     f.nombre.value = b.dataset.nombre;
     f.descripcion.value = b.dataset.descripcion;
+    f.presentacion.value = b.dataset.presentacion;
     f.precio.value = b.dataset.precio;
-    const sel = f.categoria;
-    if (![...sel.options].some((o) => o.value === b.dataset.categoria)) sel.add(new Option(b.dataset.categoria, b.dataset.categoria));
-    sel.value = b.dataset.categoria;
+    f.va_a_cocina.checked = b.dataset.cocina === '1';
+    f.categoria.value = b.dataset.categoria;
     f.imagen.value = '';
     dlg.showModal();
   }));

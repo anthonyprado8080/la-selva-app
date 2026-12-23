@@ -64,7 +64,7 @@
             <!-- Agregar premio -->
             <div class="bg-papel rounded-3xl p-6 shadow-suave">
                 <h2 class="font-display text-3xl font-semibold">Agregar premio</h2>
-                <form action="{{ url_for('ruleta.agregar_premio') }}" method="POST" class="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_6rem_auto] items-end">
+                <form action="{{ url_for('ruleta.agregar_premio') }}" method="POST" class="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_6rem_auto] items-end"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                     <div><label for="n-texto" class="block text-sm font-semibold mb-1">Texto del premio</label><input id="n-texto" name="texto" required maxlength="{{ largo_max }}" placeholder="Ej: Refresco gratis" class="campo"></div>
                     <div><label for="n-color" class="block text-sm font-semibold mb-1">Color</label><input id="n-color" type="color" name="color" value="#c98a3c" class="muestra block"></div>
                     <div><label for="n-peso" class="block text-sm font-semibold mb-1" title="Probabilidad relativa">Peso</label><input id="n-peso" type="number" name="peso" min="1" max="100" value="1" required class="campo"></div>
@@ -89,8 +89,8 @@
                     <div class="flex items-center gap-1.5">
                         <button type="button" class="w-9 h-9 rounded-xl hover:bg-selva-100 transition" title="Editar" aria-label="Editar {{ premio.texto }}"
                                 data-editar="{{ url_for('ruleta.editar_premio', id=premio.id) }}" data-texto="{{ premio.texto }}" data-color="{{ premio.color }}" data-peso="{{ premio.peso }}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
-                        <form action="{{ url_for('ruleta.toggle_premio', id=premio.id) }}" method="POST"><button type="submit" class="w-9 h-9 rounded-xl text-ambar-700 hover:bg-ambar-500/15 transition" title="{{ 'Desactivar' if premio.activo else 'Activar' }}" aria-label="{{ 'Desactivar' if premio.activo else 'Activar' }} {{ premio.texto }}"><i class="fa-solid {{ 'fa-pause' if premio.activo else 'fa-play' }}" aria-hidden="true"></i></button></form>
-                        <form action="{{ url_for('ruleta.eliminar_premio', id=premio.id) }}" method="POST" data-confirmar="«{{ premio.texto }}» se quitará de la ruleta de forma permanente. Los premios ya ganados se conservan en el historial." data-titulo="¿Eliminar este premio?" data-accion="Eliminar"><button type="submit" class="w-9 h-9 rounded-xl text-alerta hover:bg-alerta/10 transition" title="Eliminar" aria-label="Eliminar {{ premio.texto }}"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button></form>
+                        <form action="{{ url_for('ruleta.toggle_premio', id=premio.id) }}" method="POST"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}"><button type="submit" class="w-9 h-9 rounded-xl text-ambar-700 hover:bg-ambar-500/15 transition" title="{{ 'Desactivar' if premio.activo else 'Activar' }}" aria-label="{{ 'Desactivar' if premio.activo else 'Activar' }} {{ premio.texto }}"><i class="fa-solid {{ 'fa-pause' if premio.activo else 'fa-play' }}" aria-hidden="true"></i></button></form>
+                        <form action="{{ url_for('ruleta.eliminar_premio', id=premio.id) }}" method="POST" data-confirmar="«{{ premio.texto }}» se quitará de la ruleta de forma permanente. Los premios ya ganados se conservan en el historial." data-titulo="¿Eliminar este premio?" data-accion="Eliminar"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}"><button type="submit" class="w-9 h-9 rounded-xl text-alerta hover:bg-alerta/10 transition" title="Eliminar" aria-label="Eliminar {{ premio.texto }}"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button></form>
                     </div>
                 </li>
                 {% else %}
@@ -117,7 +117,7 @@
                     <h2 class="font-display text-3xl font-semibold">Premios ganados</h2>
                     <p class="text-sm text-selva-700">Verifica el código que muestra el cliente antes de entregar el premio.</p>
                     <form action="{{ url_for('ruleta.limpiar_premios_dia') }}" method="POST" class="mt-4"
-                          data-confirmar="Se borrarán los {{ ganados_hoy }} premios ganados hoy del historial. Los premios configurados de la ruleta no se tocan." data-titulo="¿Eliminar los premios del día?" data-accion="Eliminar todo">
+                          data-confirmar="Se borrarán los {{ ganados_hoy }} premios ganados hoy del historial. Los premios configurados de la ruleta no se tocan." data-titulo="¿Eliminar los premios del día?" data-accion="Eliminar todo"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                         <button type="submit" {{ 'disabled' if not ganados_hoy }} class="w-full rounded-2xl border border-alerta/30 bg-alerta/5 text-alerta font-bold py-3 hover:bg-alerta/10 transition disabled:opacity-40 disabled:cursor-not-allowed">
                             <i class="fa-regular fa-trash-can mr-2" aria-hidden="true"></i>Eliminar todos los premios del día ({{ ganados_hoy }})
                         </button>
@@ -145,7 +145,7 @@
 </main>
 
 <dialog id="editor" aria-labelledby="editor-titulo">
-    <form id="editor-form" method="POST" class="p-7 space-y-4">
+    <form id="editor-form" method="POST" class="p-7 space-y-4"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
         <h2 id="editor-titulo" class="font-display text-4xl font-semibold">Editar premio</h2>
         <div><label for="e-texto" class="block text-sm font-semibold mb-1">Texto del premio</label><input id="e-texto" name="texto" required maxlength="{{ largo_max }}" class="campo"></div>
         <div class="grid grid-cols-[auto_1fr] gap-3">

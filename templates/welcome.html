@@ -1,100 +1,156 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}La Selva del Prado · Restaurante &amp; recreo campestre{% endblock %}
+{% block title %}{{ negocio.nombre }} · {{ negocio.eslogan }} en {{ negocio.ciudad.split('·')[0]|trim }}{% endblock %}
 {% block page_class %}page-flush{% endblock %}
 
 {% block content %}
-<section class="hero">
-  <svg class="hero-leaves" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g fill="none" stroke="#3a8062" stroke-width="1.1" opacity=".55">
-      <path d="M-40 560C120 470 210 360 250 210"/><path d="M250 210c-60 30-110 90-120 170 70-20 120-80 120-170Z"/>
-      <path d="M200 320c-70 0-130 40-160 100 70 10 130-30 160-100Z"/><path d="M230 260c40-60 110-90 180-80-30 70-100 100-180 80Z"/>
-      <path d="M1240 40c-150 60-240 170-270 320"/><path d="M970 360c70-10 130-70 150-150-80 10-140 70-150 150Z"/>
-      <path d="M1030 240c80 10 140-30 180-90-80-20-150 20-180 90Z"/><path d="M1000 300c-60-50-140-60-200-30 50 60 130 70 200 30Z"/>
-    </g>
-  </svg>
-  <div class="container hero-inner">
-    <div class="fade-in">
-      <span class="eyebrow">{{ icon('leaf') }} Restaurante &amp; recreo campestre</span>
-      <h1 class="hero-title">Sabores de la Amazonía, <em>servidos en tu mesa</em></h1>
-      <p class="hero-lead">
-        Mira la carta desde tu celular, arma tu pedido y envíalo directo a cocina.
-        Nosotros lo llevamos a tu mesa; pagas al final en caja.
-      </p>
+{% set lugar = negocio.ciudad.split('·')[0]|trim %}
+<section class="portada" id="portada">
+  <div class="container portada-cuerpo">
+    <div class="portada-texto">
+      <h1>El verdadero sabor de la selva</h1>
+      <p>Cocina amazónica en un recreo campestre de {{ lugar }}.</p>
       <div class="hero-actions">
-        <a href="{{ url_for('login_mesa') }}" class="btn btn-accent btn-lg">{{ icon('utensils') }} Pedir desde mi mesa</a>
-        <a href="#personal" class="btn btn-on-dark btn-lg">Soy del personal</a>
+        <a href="{{ url_for('sitio.menu_publico') }}" class="btn btn-oscuro btn-lg">Ver la carta</a>
+        {% if rol == 'cliente' %}
+          <a href="{{ url_for('ver_carta') }}" class="btn btn-linea btn-lg">Volver a mi mesa</a>
+        {% elif not rol %}
+          <a href="{{ url_for('login_mesa') }}" class="btn btn-linea btn-lg">Pedir desde mi mesa</a>
+        {% endif %}
       </div>
-
-      {% if rol %}
-        <div class="hero-session">
-          {% if rol == 'admin' %}
-            <span>Sesión abierta: <strong>Administración</strong></span>
-            <a href="{{ url_for('admin_dashboard') }}">Ir a caja {{ icon('arrow-right') }}</a>
-          {% elif rol == 'mesero' %}
-            <span>Sesión abierta: <strong>{{ mesero_nombre }}</strong></span>
-            <a href="{{ url_for('panel_mesero') }}">Ir al salón {{ icon('arrow-right') }}</a>
-          {% else %}
-            <span>Estás en la <strong>Mesa {{ session.get('mesa_numero') }}</strong></span>
-            <a href="{{ url_for('ver_carta') }}">Volver a la carta {{ icon('arrow-right') }}</a>
-          {% endif %}
-        </div>
-      {% endif %}
+      {% if inicio_rol %}<p class="portada-sesion">Tienes tu sesión abierta. <a href="{{ inicio_rol }}">Ir a mi panel</a></p>{% endif %}
     </div>
-
-    <aside class="steps-card fade-in" style="animation-delay:.1s">
-      <h2>Así de fácil</h2>
-      <ol class="steps">
-        <li><div><strong>Elige tu mesa</strong><span>Ingresa el número y la clave que figura en la tarjeta de tu mesa.</span></div></li>
-        <li><div><strong>Arma tu pedido</strong><span>Agrega platos, bebidas o la entrada a piscina. Cada persona puede tener su propia cuenta.</span></div></li>
-        <li><div><strong>Lo llevamos a tu mesa</strong><span>Tu pedido llega a cocina al instante. Puedes seguir pidiendo cuando quieras.</span></div></li>
-        <li><div><strong>Pagas al final</strong><span>Acércate a caja: efectivo, Yape/Plin o tarjeta.</span></div></li>
-      </ol>
-    </aside>
+    <div class="portada-foto">
+      {% for archivo, plato in vitrina %}
+        <img src="{{ url_for('static', filename='img/portada/' ~ archivo) }}" alt="{{ plato.nombre }}" width="717" height="616"
+             {% if loop.first %}class="es-actual" fetchpriority="high"{% else %}aria-hidden="true"{% endif %}>
+      {% else %}
+        <img src="{{ url_for('static', filename='img/portada/piqueo-selvatico.jpg') }}" alt="Plato de la casa servido en la mesa" width="717" height="616" class="es-actual">
+      {% endfor %}
+    </div>
   </div>
+  {% if vitrina|length > 1 %}
+    <div class="portada-platos">
+      <div class="container" role="group" aria-label="Platos en la foto">
+        {% for archivo, plato in vitrina %}
+          <button type="button" class="plato-tab" aria-pressed="{{ 'true' if loop.first else 'false' }}"><strong>{{ plato.nombre }}</strong><span>{{ plato.precio|soles }}</span></button>
+        {% endfor %}
+        <button type="button" class="portada-pausa" id="portada-pausa" aria-label="Pausar el cambio de platos" hidden><span data-pausa>{{ icon('pause') }}</span><span data-seguir hidden>{{ icon('play') }}</span></button>
+      </div>
+    </div>
+  {% endif %}
 </section>
 
-<div class="container offer">
-  <div class="offer-grid">
-    <div class="offer-item"><span class="offer-icon">{{ icon('utensils') }}</span><div><strong>Platos de la selva</strong><span>Recetas amazónicas y criollas</span></div></div>
-    <div class="offer-item"><span class="offer-icon">{{ icon('cup') }}</span><div><strong>Bebidas naturales</strong><span>Frutas de la región, bien heladas</span></div></div>
-    <div class="offer-item"><span class="offer-icon">{{ icon('candy') }}</span><div><strong>Golosinas y snacks</strong><span>Para picar entre baño y baño</span></div></div>
-    <div class="offer-item"><span class="offer-icon">{{ icon('waves') }}</span><div><strong>Piscina</strong><span>Entradas y servicios del recreo</span></div></div>
+{% if primeros %}
+<section class="franja">
+  <div class="container primeros">
+    <div class="primeros-intro">
+      <h2 class="titular">¿Primera vez en la selva?</h2>
+      <p class="bajada">Empieza por estos platos. Así se cocina el plátano, el pescado de río y la hoja de bijao por aquí.</p>
+    </div>
+    <ul class="primeros-lista">
+      {% for p in primeros %}
+        <li class="aparece">
+          <div class="hoja-foto"><img src="{{ p.imagen|foto }}" alt="{{ p.nombre }}" loading="lazy"></div>
+          <div><h3>{{ p.nombre }}</h3>{% if p.descripcion %}<p>{{ p.descripcion }}</p>{% endif %}</div>
+          <span class="precio">{{ p.precio|soles }}</span>
+        </li>
+      {% endfor %}
+    </ul>
   </div>
-</div>
+</section>
+{% endif %}
 
-<section class="container home-section" id="personal">
-  <div class="home-section-head">
+{% if refrescos %}
+<section>
+  <div class="container refrescos-cabeza">
+    <h2 class="titular">Fruta en jarra, bien helada</h2>
+    <p class="bajada">Refrescos naturales para acompañar la comida.</p>
+  </div>
+  <div class="refrescos">
+    {% for fruta, p in refrescos %}
+      <a class="refresco fruta-{{ fruta }}" href="{{ url_for('sitio.menu_publico') }}#plato-{{ p.id }}">
+        <strong>{{ p.nombre|replace('Jarra de ', '')|capitalize }}</strong>
+        <span>{{ p.precio|soles }}{% if p.presentacion %}, {{ p.presentacion|lower }}{% endif %}</span>
+        <div class="refresco-foto"><img src="{{ p.imagen|foto }}" alt="" loading="lazy"></div>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if compartir %}
+<section class="franja">
+  <div class="container compartir">
+    <figure class="compartir-foto aparece"><img src="{{ url_for('static', filename='img/portada/piqueo-selvatico.jpg') }}" alt="Piqueo selvático con cecina, plátano, yuca y cremas" loading="lazy" width="717" height="616"></figure>
     <div>
-      <span class="eyebrow">{{ icon('lock') }} Acceso del personal</span>
-      <h2 class="page-title">Herramientas para el equipo</h2>
-      <p class="page-desc">Cada rol entra con su propia clave y solo ve lo que necesita para su trabajo.</p>
+      <h2 class="titular">Para poner al centro de la mesa</h2>
+      <ul class="compartir-lista">
+        {% for p in compartir %}
+          <li><div><strong>{{ p.nombre }}</strong><small>{{ p.presentacion }}</small></div><span class="precio">{{ p.precio|soles }}</span></li>
+        {% endfor %}
+      </ul>
     </div>
   </div>
+</section>
+{% endif %}
 
-  <div class="staff-grid">
-    <article class="staff-card">
-      <div class="staff-card-head">
-        <span class="staff-card-icon">{{ icon('clipboard') }}</span>
-        <div><h3>Meseros</h3><p>Atención en salón</p></div>
-      </div>
-      <ul class="check-list">
-        {% for item in permisos['mesero']['puede'] %}<li>{{ icon('check') }}<span>{{ item }}</span></li>{% endfor %}
-      </ul>
-      <a href="{{ url_for('login_mesero') }}" class="btn btn-primary btn-block">Entrar al salón {{ icon('arrow-right') }}</a>
-    </article>
-
-    <article class="staff-card">
-      <div class="staff-card-head">
-        <span class="staff-card-icon">{{ icon('wallet') }}</span>
-        <div><h3>Administración</h3><p>Caja, carta y personal</p></div>
-      </div>
-      <ul class="check-list">
-        {% for item in permisos['admin']['puede'] %}<li>{{ icon('check') }}<span>{{ item }}</span></li>{% endfor %}
-      </ul>
-      <a href="{{ url_for('admin_login') }}" class="btn btn-block">Entrar a caja {{ icon('arrow-right') }}</a>
-    </article>
+<section class="franja franja-verde">
+  <div class="container pedir">
+    <div>
+      <h2 class="titular">Pide desde tu celular y te lo llevamos</h2>
+      <ol class="pedir-pasos">
+        <li><strong>Entra a tu mesa</strong><span>Con el número y la clave de la tarjeta que está en tu mesa.</span></li>
+        <li><strong>Elige y envía</strong><span>El pedido llega directo a cocina.</span></li>
+        <li><strong>Mira cómo va</strong><span>Verás cuándo se está preparando y cuándo sale.</span></li>
+        <li><strong>Paga al final</strong><span>En caja: efectivo, Yape o Plin, tarjeta o transferencia.</span></li>
+      </ol>
+      {% if not rol %}<div class="hero-actions"><a href="{{ url_for('login_mesa') }}" class="btn btn-accent btn-lg">Pedir desde mi mesa</a></div>{% endif %}
+    </div>
+    <div class="ejemplo aparece">
+      <h3>Cada quien paga lo suyo</h3>
+      <p class="ejemplo-nota">Ejemplo de una mesa con dos cuentas</p>
+      <dl>
+        <div><dt>1 Juane de gallina</dt><dd>S/ 20.00</dd></div>
+        <div><dt>1 Limonada</dt><dd>S/ 5.00</dd></div>
+        <div class="es-total"><dt>Cuenta de Ana</dt><dd>S/ 25.00</dd></div>
+        <div><dt>1 Tacacho con cecina</dt><dd>S/ 25.00</dd></div>
+        <div><dt>1 Jarra de cocona</dt><dd>S/ 10.00</dd></div>
+        <div class="es-total" style="padding-bottom:0"><dt>Cuenta de Luis</dt><dd>S/ 35.00</dd></div>
+      </dl>
+    </div>
   </div>
 </section>
-<div style="height:3rem"></div>
+
+{% if secciones %}
+<section class="franja">
+  <div class="container indice">
+    <div><h2 class="titular">Toda la carta</h2><p class="bajada">Con fotos y precios, para que llegues sabiendo qué pedir.</p></div>
+    <nav class="indice-lista" aria-label="Secciones de la carta">
+      {% for cat, platos in secciones %}
+        <a href="{{ url_for('sitio.menu_publico') }}#cat-{{ cat.id }}"><strong>{{ cat.titulo }}</strong><span>{{ platos|length }} {{ 'opción' if platos|length == 1 else 'opciones' }}, desde {{ (platos|map(attribute='precio')|min)|soles }}</span></a>
+      {% endfor %}
+    </nav>
+  </div>
+</section>
+{% endif %}
+
+<section class="franja recreo">
+  <div class="container recreo-grid">
+    <img src="{{ url_for('static', filename='img/marca/buho.png') }}" alt="Búho de {{ negocio.nombre }}" width="208" height="208" loading="lazy">
+    <div class="recreo-texto">
+      <p>{{ negocio.quienes_somos }}</p>
+      <a href="{{ url_for('sitio.nosotros') }}">Conócenos</a>
+    </div>
+  </div>
+</section>
+
+<section class="franja" id="visitanos">
+  <div class="container visita">
+    <h2 class="titular">Te esperamos en {{ lugar }}</h2>
+    {% include "_datos_local.html" %}
+  </div>
+</section>
 {% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/inicio.js') }}" defer></script>{% endblock %}

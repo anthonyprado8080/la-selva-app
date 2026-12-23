@@ -1,0 +1,9 @@
+{#- Datos de contacto del local (se editan en Caja y gestión > Negocio). Solo muestra lo que está completo. -#}
+<dl class="visita-datos">
+  <div><dt>Dónde estamos</dt><dd>{{ negocio.direccion ~ ', ' if negocio.direccion }}{{ negocio.ciudad }}{% if negocio.maps_url %}<br><a href="{{ negocio.maps_url }}" target="_blank" rel="noopener">Cómo llegar</a>{% endif %}</dd></div>
+  {% if negocio.horario %}<div><dt>Horario</dt><dd>{{ negocio.horario }}</dd></div>{% endif %}
+  {% if negocio.telefono %}<div><dt>Teléfono</dt><dd><a href="tel:{{ negocio.telefono|replace(' ', '') }}">{{ negocio.telefono }}</a></dd></div>{% endif %}
+  {% if negocio.whatsapp %}<div><dt>WhatsApp</dt><dd><a href="https://wa.me/{{ negocio.whatsapp }}" target="_blank" rel="noopener">Escríbenos</a></dd></div>{% endif %}
+  {% if negocio.correo %}<div><dt>Correo</dt><dd><a href="mailto:{{ negocio.correo }}">{{ negocio.correo }}</a></dd></div>{% endif %}
+  <div><dt>Formas de pago</dt><dd>Efectivo, Yape o Plin, tarjeta y transferencia</dd></div>
+</dl>

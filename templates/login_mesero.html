@@ -1,23 +1,16 @@
 {% extends "auth_base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Ingreso de meseros · La Selva del Prado{% endblock %}
+{% block title %}Ingreso del personal · {{ negocio.nombre }}{% endblock %}
 
-{% block aside_eyebrow %}Salón{% endblock %}
-{% block aside_title %}Todo el salón en una sola pantalla{% endblock %}
-{% block aside_text %}Ve qué mesas están ocupadas, toma pedidos sin pedir la clave al cliente y separa cuentas por persona.{% endblock %}
-{% block aside_tips %}
-  <li>{{ icon('bell') }}<span>Los pedidos nuevos aparecen solos, con un aviso sonoro.</span></li>
-  <li>{{ icon('scissors') }}<span>Separa una cuenta por persona en segundos.</span></li>
-  <li>{{ icon('wallet') }}<span>El cobro y las boletas los hace caja.</span></li>
-{% endblock %}
+{% block aside_title %}Salón, cocina y caja conectados{% endblock %}
+{% block aside_text %}Cada persona entra con su clave y llega directo a su pantalla: el salón para meseros, las comandas para cocina y la caja para cobrar.{% endblock %}
 
-{% block eyebrow %}{{ icon('clipboard') }} Personal de salón{% endblock %}
 {% block heading %}Inicia tu turno{% endblock %}
 {% block lead %}Selecciona tu nombre y escribe tu clave personal.{% endblock %}
 
 {% block form %}
   {% if meseros %}
-    <form action="{{ url_for('login_mesero') }}" method="POST" class="auth-form">
+    <form action="{{ url_for('login_mesero') }}" method="POST" class="auth-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
       <fieldset class="field" style="border:0; padding:0; margin:0;">
         <legend class="label" style="margin-bottom:.5rem;">¿Quién eres?</legend>
         <div class="tile-grid tile-grid-wide">
@@ -27,6 +20,7 @@
               <span class="tile-box">
                 <span class="avatar">{{ m.nombre|inicial }}</span>
                 <span class="tile-name">{{ m.nombre|title }}</span>
+                <span class="tile-role">{{ m.nombre_rol }}</span>
               </span>
             </label>
           {% endfor %}
@@ -41,15 +35,16 @@
         </div>
       </div>
 
-      <button type="submit" class="btn btn-primary btn-lg btn-block">Entrar al salón {{ icon('arrow-right') }}</button>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Entrar a mi turno</button>
     </form>
-    <p class="auth-note">{{ icon('info') }}<span>¿Olvidaste tu clave o no apareces en la lista? Pide al administrador que la cambie o te registre.</span></p>
+    <p class="auth-note"><span>¿Olvidaste tu clave o no apareces en la lista? Pide al administrador que la cambie o te registre.</span></p>
+    <p class="auth-note"><a href="{{ url_for('admin_login') }}">Entrar como administrador</a></p>
   {% else %}
     <div class="card mt-3">
       <div class="empty">
         <span class="empty-icon">{{ icon('users') }}</span>
-        <strong>No hay meseros activos</strong>
-        <p>El administrador debe registrar al equipo de salón desde «Caja y gestión → Equipo y mesas».</p>
+        <strong>No hay personal activo</strong>
+        <p>El administrador debe registrar al equipo desde «Caja y gestión → Equipo».</p>
         <a href="{{ url_for('admin_login') }}" class="btn btn-sm mt-1">Soy administrador</a>
       </div>
     </div>

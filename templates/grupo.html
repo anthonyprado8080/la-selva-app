@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Elige tus platos · Reserva de {{ reserva.titular }}{% endblock %}
+{% block meta_desc %}Pon tu nombre y elige lo que vas a comer en {{ negocio.nombre }}.{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% macro tarjeta(p) %}
+  {% set csrf %}<input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">{% endset %}
+  <article class="account persona" id="persona-{{ p.id }}">
+    <header class="account-head">
+      <span class="avatar">{{ p.nombre|inicial }}</span>
+      <div class="account-head-main"><strong>{{ p.nombre }}</strong><small>{{ 'Organiza' if p.organiza else (p.unidades ~ (' producto' if p.unidades == 1 else ' productos')) }}</small></div>
+      <span class="account-total">{{ p.total|soles }}</span>
+    </header>
+    <div class="account-body">
+      {% for x in p.lineas %}
+        <div class="persona-linea">
+          <img class="plato-mini" src="{{ x.imagen|foto }}" alt="" loading="lazy" width="52" height="52">
+          <div class="persona-plato"><strong>{{ x.nombre }}</strong>{% if x.nota %}<em class="ticket-indicacion">{{ x.nota }}</em>{% endif %}<small>{{ (x.cantidad * x.precio)|soles }}{% if x.estado %} <span class="badge badge-err">Agotado, elige otro</span>{% endif %}</small></div>
+          {% if puede_elegir %}
+          <form method="POST" action="{{ accion_url }}" class="persona-botones">{{ csrf }}<input type="hidden" name="linea_id" value="{{ x.id }}">
+            <span class="line-tools">
+              <button type="submit" name="accion" value="restar" aria-label="Quitar un {{ x.nombre }} a {{ p.nombre }}">{{ icon('minus' if x.cantidad > 1 else 'trash') }}</button>
+              <b>{{ x.cantidad }}</b>
+              <button type="submit" name="accion" value="sumar" aria-label="Agregar otro {{ x.nombre }} a {{ p.nombre }}">{{ icon('plus') }}</button>
+            </span>
+            <button type="button" class="btn btn-xs" data-carta="cambiar" data-id="{{ x.id }}" data-persona="{{ p.nombre }}" data-plato="{{ x.nombre }}" data-cantidad="{{ x.cantidad }}" data-nota="{{ x.nota or '' }}">{{ icon('swap') }} Cambiar</button>
+          </form>
+          {% else %}<b>{{ x.cantidad }}</b>{% endif %}
+        </div>
+      {% else %}<p class="muted persona-vacia">Aún no elige.</p>{% endfor %}
+      {% if puede_elegir %}
+        <div class="account-actions">
+          <button type="button" class="btn btn-sm btn-accent" data-carta="agregar" data-id="{{ p.id }}" data-persona="{{ p.nombre }}">{{ icon('plus') }} {{ 'Agregar platos' if p.lineas else 'Elegir platos' }}</button>
+          {% if not p.organiza %}<form method="POST" action="{{ accion_url }}">{{ csrf }}<input type="hidden" name="persona_id" value="{{ p.id }}">
+            <button type="submit" name="accion" value="quitar_persona" class="btn btn-xs btn-ghost" data-confirm="{{ p.nombre }} y sus platos saldrán de la lista." data-confirm-title="¿Quitar de la lista?" data-confirm-accept="Quitar">{{ icon('x') }} No va</button></form>{% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </article>
+{% endmacro %}
+
+{% block content %}
+<span hidden data-live-url="{{ url_for('reservas.grupo_estado', codigo=codigo) }}" data-live-cada="20000" data-live-silencio></span>
+<div class="sync-banner" id="sync-banner" role="status"><span>{{ icon('users') }} El grupo actualizó sus platos.</span><button type="button" class="btn btn-sm btn-accent" onclick="location.reload()">Ver cambios</button></div>
+
+<header class="grupo-cabeza">
+  <h1>{{ 'Organiza los platos de tu grupo' if organizador else 'Elige lo que vas a comer' }}</h1>
+  <p>Reserva de <strong>{{ reserva.titular }}</strong>, el {{ reserva.fecha_hora.strftime('%d/%m/%Y') }} a las {{ reserva.fecha_hora.strftime('%H:%M') }} en {{ negocio.nombre }}.</p>
+</header>
+
+{% if reserva.estado == 'Cancelada' %}<div class="alert alert-err">{{ icon('alert') }}<span>Esta reserva fue cancelada. Comunícate con el restaurante si fue un error.</span></div>
+{% elif reserva.estado == 'Atendida' %}<div class="alert alert-info">{{ icon('info') }}<span>El pedido ya está en cocina. Para cambiar o agregar algo, avisa a tu mesero.</span></div>
+{% elif not reserva.abierta %}<div class="alert alert-info">{{ icon('lock') }}<span>El restaurante ya cerró las elecciones. Para un cambio de último momento, comunícate con ellos.</span></div>{% endif %}
+
+{% if organizador and puede_elegir %}
+<section class="compartir">
+  <div><h2>Invita a tu grupo</h2><p>Diles que entren a esta misma web, toquen «Mi reserva» y escriban este código. Tú puedes corregir a cualquiera desde aquí.</p></div>
+  <dl class="codigos"><div><dt>Código para tu grupo</dt><dd>{{ reserva.codigo }}</dd></div></dl>
+  <div class="compartir-botones">
+    <a class="btn btn-accent" href="{{ mensajes.wa_grupo }}" target="_blank" rel="noopener">{{ icon('message') }} Compartir por WhatsApp</a>
+    <button type="button" class="btn btn-on-dark" data-copiar="{{ mensajes.grupo }}">{{ icon('clipboard') }} <span>Copiar mensaje</span></button>
+  </div>
+</section>
+{% endif %}
+
+{% if mias or puede_elegir %}
+<section class="grupo-seccion">
+  <h2>{{ 'Tus platos' if mias else 'Empieza por tu nombre' }}</h2>
+  {% if mias %}<div class="personas-grid">{% for p in mias %}{{ tarjeta(p) }}{% endfor %}</div>{% endif %}
+  {% if puede_elegir %}
+    {% set libres = personas|selectattr('libre')|list %}
+    {% if not mias %}
+      {% if libres %}<p>Si ya estás en la lista, toca tu nombre. Si no, anótate.</p>
+        <div class="grupo-soy">{% for p in libres %}<button type="button" class="chip" data-carta="agregar" data-id="{{ p.id }}" data-persona="{{ p.nombre }}">Soy {{ p.nombre }}</button>{% endfor %}</div>
+      {% else %}<p>Escribe tu nombre y apellido, y elige tus platos y bebidas.</p>{% endif %}
+    {% endif %}
+    <button type="button" class="btn {{ 'btn-lg btn-primary' if not mias }} mt-2" data-carta="persona" data-titulo="{{ 'Anota a otra persona' if mias else '¿Quién eres y qué vas a comer?' }}">{{ icon('plus') }} {{ 'Elegir por otra persona' if mias else 'Poner mi nombre y elegir' }}</button>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="grupo-seccion">
+  <h2>{{ 'Todo el grupo' }}</h2>
+  <p>{{ eligieron }} de {{ personas|length }} ya {{ 'eligieron' if personas|length > 1 else 'eligió' }}{% if organizador %} · Total {{ total|soles }}{% endif %}</p>
+  {% if organizador %}
+    <div class="personas-grid">{% for p in personas if not p.mia %}{{ tarjeta(p) }}{% else %}<p class="muted">Aquí aparecerán tus invitados cuando entren con el código.</p>{% endfor %}</div>
+  {% else %}
+    <ul class="grupo-lista">
+      {% for p in personas %}
+        <li><h3>{{ p.nombre }}<small>{{ 'Organiza' if p.organiza else ('Tú' if p.mia) }}</small></h3>
+          {% for x in p.lineas %}<div class="grupo-plato"><img class="plato-mini" src="{{ x.imagen|foto }}" alt="" loading="lazy" width="52" height="52"><div>{{ x.cantidad }} × {{ x.nombre }}{% if x.nota %}<em class="ticket-indicacion">{{ x.nota }}</em>{% endif %}</div></div>{% else %}<p class="muted">Aún no elige.</p>{% endfor %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+{% if puede_elegir %}{% include '_dialogo_carta.html' %}{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/personas.js') }}" defer></script>{% endblock %}

@@ -1,0 +1,11 @@
+{# Campos de una reserva: sirven para crearla y para corregirla. #}
+{% macro campos_reserva(mesas, r=None, prefijo='r', hoy='') %}
+  <div class="field"><label class="label" for="{{ prefijo }}-titular">Nombre completo de quien organiza</label><input type="text" id="{{ prefijo }}-titular" name="titular" maxlength="60" class="input" placeholder="Ej. Rosa Ríos Tello" value="{{ r.titular if r }}" autocomplete="off" required></div>
+  <div class="field"><label class="label" for="{{ prefijo }}-tel">Celular <span class="label-hint">(opcional)</span></label><input type="tel" id="{{ prefijo }}-tel" name="telefono" maxlength="20" class="input" placeholder="Ej. 987 654 321" value="{{ r.telefono or '' if r }}" autocomplete="off"></div>
+  <div class="field"><label class="label" for="{{ prefijo }}-fecha">Fecha</label><input type="date" id="{{ prefijo }}-fecha" name="fecha" class="input" value="{{ r.fecha_hora.strftime('%Y-%m-%d') if r else hoy }}" required></div>
+  <div class="field"><label class="label" for="{{ prefijo }}-hora">Hora de llegada</label><input type="time" id="{{ prefijo }}-hora" name="hora" class="input" value="{{ r.fecha_hora.strftime('%H:%M') if r }}" required></div>
+  <div class="field"><label class="label" for="{{ prefijo }}-mesa">Mesa</label>
+    <select id="{{ prefijo }}-mesa" name="mesa_id" class="select" required>{% for m in mesas %}<option value="{{ m.id }}" {{ 'selected' if r and r.mesa_id == m.id }}>Mesa {{ m.numero }} · {{ m.capacidad }} asientos · {{ m.ubicacion }}</option>{% endfor %}</select>
+  </div>
+  <div class="field"><label class="label" for="{{ prefijo }}-nota">Nota para cocina <span class="label-hint">(opcional)</span></label><input type="text" id="{{ prefijo }}-nota" name="nota" maxlength="120" class="input" placeholder="Ej. servir todo junto" value="{{ r.nota or '' if r }}" autocomplete="off"></div>
+{% endmacro %}

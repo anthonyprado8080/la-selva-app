@@ -1,46 +1,114 @@
-from flask import Flask, Response, jsonify, render_template, request, redirect, url_for, session, flash
-from werkzeug.security import generate_password_hash, check_password_hash
-from werkzeug.utils import secure_filename
+"""La Selva del Prado — sistema web del restaurante y recreo campestre.
+
+Carta digital por mesa, salón para meseros, pantalla de cocina, caja con boletas y cierres,
+reportes de ventas y página pública del negocio. Hecho con Flask + SQLite.
+"""
 import base64
-import csv
-import io
 import json
 import math
 import mimetypes
 import os
+import re
 import uuid
+from datetime import timedelta
 
-from acceso import PERMISOS, NOMBRES_ROL, mesero_actual, personal_requerido, rol_actual, solo_admin
+from flask import Flask, Response, flash, g, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
+
+import cocina
+import reportes
+import reservas
+import sitio
+from acceso import (INICIO_ROL, NOMBRES_ROL, PERMISOS, admin_activo, caja_requerida, cerrar_sesion_admin,
+                    cerrar_sesion_personal, iniciar_sesion_admin, iniciar_sesion_personal, mesero_actual,
+                    nombre_usuario_actual, personal_actual, personal_requerido, rol_actual, solo_admin)
+from cuentas import (buscar_cuenta_por_nombre, cerrar_cambios, cuentas_abiertas, limpiar_nombre_cuenta, quitar_unidades,
+                     recalcular_total, sumar_uno)
 from extensions import db, obtener_hora_peru
-from models import (CUENTA_SIN_NOMBRE, LARGO_NOMBRE_CUENTA, CierreCaja, DetallePedido, Mesa, Mesero,
-                    Pedido, Plato, actualizar_esquema)
+from models import (CUENTA_SIN_NOMBRE, FOTO_POR_DEFECTO, LARGO_NOMBRE_CUENTA, LARGO_OPERACION, METODOS_PAGO,
+                    ROLES_PERSONAL, Administrador, Anulacion, Categoria, CierreCaja, Comanda, DetallePedido, Mesa, Mesero, Pedido,
+                    Plato, ReservaPlato, actualizar_esquema)
+from seguridad import (CAMPO_CSRF, cabeceras_seguras, cargar_secret_key, csrf_valido, generar_clave, limitador,
+                       pagina_anterior_segura, token_csrf, validar_clave)
 
 # ==========================================
-# 1. CONFIGURACIÓN INICIAL
+# 1. CONFIGURACIÓN
 # ==========================================
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', 'super_secreta_selva_2026')
-ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin')
-
 basedir = os.path.abspath(os.path.dirname(__file__))
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'instance', 'database.db')
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['UPLOAD_FOLDER'] = os.path.join(basedir, 'static', 'uploads')
+
+# Dónde corre: 'pythonanywhere' (lo define el archivo WSGI), 'render' o vacío (tu computadora).
+PROVEEDOR = os.environ.get('SELVA_PRODUCCION', '').strip().lower() or ('render' if os.environ.get('RENDER') else '')
+EN_PRODUCCION = bool(PROVEEDOR)
+
+
+class IpRealDelProxy:
+    """Detrás de PythonAnywhere o Render, la IP y el protocolo reales llegan en cabeceras del proxy."""
+
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        ip_real = environ.get('HTTP_X_REAL_IP') or environ.get('HTTP_X_FORWARDED_FOR', '').split(',')[-1].strip()
+        if ip_real:
+            environ['REMOTE_ADDR'] = ip_real
+        if environ.get('HTTP_X_FORWARDED_PROTO') in ('http', 'https'):
+            environ['wsgi.url_scheme'] = environ['HTTP_X_FORWARDED_PROTO']
+        return self.wsgi_app(environ, start_response)
+
+
+if EN_PRODUCCION:
+    app.wsgi_app = IpRealDelProxy(app.wsgi_app)
+
+app.secret_key = cargar_secret_key(os.path.join(basedir, 'instance'))
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,          # el JavaScript de la página no puede leer la cookie
+    SESSION_COOKIE_SAMESITE='Lax',         # otros sitios no pueden enviar formularios con tu sesión
+    SESSION_COOKIE_SECURE=EN_PRODUCCION,   # en producción la cookie solo viaja por HTTPS
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),  # una sesión robada caduca sola al terminar el turno
+    MAX_CONTENT_LENGTH=10 * 1024 * 1024,   # fotos de hasta 10 MB
+    SQLALCHEMY_DATABASE_URI='sqlite:///' + os.path.join(basedir, 'instance', 'database.db'),
+    SQLALCHEMY_TRACK_MODIFICATIONS=False,
+    UPLOAD_FOLDER=os.path.join(basedir, 'static', 'uploads'),
+)
 
 db.init_app(app)
+app.register_blueprint(cocina.bp)
+app.register_blueprint(reportes.bp)
+app.register_blueprint(reservas.bp)
+app.register_blueprint(sitio.bp)
+
+EXTENSIONES_IMAGEN = ('.jpg', '.jpeg', '.png', '.webp')
+
 
 # ==========================================
-# 2. UTILIDADES
+# 2. PETICIONES, PLANTILLAS Y UTILIDADES
 # ==========================================
-METODOS_PAGO = ('Yape/Plin', 'Efectivo', 'Tarjeta')
-EXTENSIONES_IMAGEN = ('.jpg', '.jpeg', '.png', '.webp')
+@app.before_request
+def proteger_formularios():
+    """Todo formulario POST debe traer el token CSRF de la sesión."""
+    session.permanent = True
+    if not csrf_valido():
+        flash('La página había expirado. Vuelve a intentarlo.', 'error')
+        return redirect(pagina_anterior_segura(url_for('home')))
+
+
+app.after_request(cabeceras_seguras)
+app.jinja_env.globals['csrf_token'] = token_csrf
+app.jinja_env.globals['CAMPO_CSRF'] = CAMPO_CSRF
 
 
 @app.context_processor
 def datos_de_sesion():
-    """Disponibles en todas las plantillas: quién está usando la página."""
+    """Disponibles en todas las plantillas: quién usa la página y los datos del negocio."""
     rol = rol_actual()
-    return {'rol': rol, 'nombre_rol': NOMBRES_ROL.get(rol, ''), 'mesero_nombre': session.get('mesero_nombre')}
+    if 'negocio' not in g:
+        g.negocio = sitio.datos_negocio()
+    return {'rol': rol, 'nombre_rol': NOMBRES_ROL.get(rol, ''), 'mesero_nombre': session.get('mesero_nombre'),
+            'negocio': g.negocio, 'inicio_rol': url_for(INICIO_ROL[rol]) if rol in INICIO_ROL else None,
+            'metodos_pago': METODOS_PAGO, 'roles_personal': ROLES_PERSONAL}
 
 
 @app.template_filter('soles')
@@ -59,6 +127,25 @@ def inicial(texto):
     return texto[:1].upper() if texto else '·'
 
 
+@app.template_filter('foto')
+def foto_url(imagen):
+    """Ruta pública de la foto de un producto: enlace externo, foto de la carta o foto subida."""
+    if not imagen:
+        return FOTO_POR_DEFECTO
+    if imagen.startswith(('http://', 'https://')):
+        return imagen
+    if imagen.startswith('img/'):
+        return url_for('static', filename=imagen)
+    return url_for('static', filename='uploads/' + imagen)
+
+
+@app.template_filter('minutos_desde')
+def minutos_desde(momento):
+    if not momento:
+        return 0
+    return max(0, int((obtener_hora_peru() - momento).total_seconds() // 60))
+
+
 def leer_importe(texto):
     """Convierte el texto de un formulario a soles con 2 decimales; None si no es un número válido."""
     try:
@@ -66,6 +153,18 @@ def leer_importe(texto):
     except (TypeError, ValueError):
         return None
     return round(valor, 2) if math.isfinite(valor) else None
+
+
+def parece_numero_de_tarjeta(texto):
+    """13 a 19 dígitos que cumplen el algoritmo de Luhn: una tarjeta, no un número de operación."""
+    digitos = re.sub(r'[\s-]', '', texto)
+    if not re.fullmatch(r'[0-9]{13,19}', digitos):
+        return False
+    suma = 0
+    for i, d in enumerate(reversed(digitos)):
+        n = int(d) * (2 if i % 2 else 1)
+        suma += n - 9 if n > 9 else n
+    return suma % 10 == 0
 
 
 def guardar_imagen_subida(imagen_file):
@@ -81,74 +180,61 @@ def guardar_imagen_subida(imagen_file):
     return unique_filename, None
 
 
-def recalcular_total(pedido):
-    """El total no se digita: siempre es la suma de cantidad x precio de su detalle."""
-    lineas = DetallePedido.query.filter_by(pedido_id=pedido.id).all()
-    pedido.total = round(sum(d.cantidad * d.precio_unitario for d in lineas), 2)
-    return pedido.total
-
-
-def cuentas_abiertas(mesa_id):
-    """Cuentas por cobrar de una mesa: una por persona, en el orden en que se abrieron."""
-    return Pedido.query.filter_by(mesa_id=mesa_id, estado='Pendiente').order_by(Pedido.id).all()
-
-
-def limpiar_nombre_cuenta(texto):
-    """'  ana   maría ' -> 'ana maría'. Vacío -> None (la cuenta general de la mesa)."""
-    nombre = ' '.join((texto or '').split())[:LARGO_NOMBRE_CUENTA]
-    return nombre or None
-
-
-def buscar_cuenta_por_nombre(mesa_id, nombre, excluir=None):
-    """Cuenta abierta de la mesa con ese nombre (sin distinguir mayúsculas)."""
-    buscado = (nombre or '').casefold()
-    for cuenta in cuentas_abiertas(mesa_id):
-        if cuenta.id != excluir and (cuenta.nombre_cuenta or '').casefold() == buscado:
-            return cuenta
-    return None
+def mesas_en_servicio():
+    return Mesa.query.filter_by(activa=True).order_by(Mesa.numero).all()
 
 
 def destino_panel():
     """A dónde volver después de editar una cuenta: el panel desde el que se hizo el cambio."""
     volver = request.values.get('volver', '')
-    if volver == 'admin' and session.get('admin_logged_in'):
+    if volver == 'admin' and rol_actual() in ('admin', 'cajero'):
         return url_for('admin_dashboard')
     if volver == 'carta' and 'mesa_id' in session:
         return url_for('ver_carta')
     return url_for('panel_mesero')
 
 
+def volver_a(ancla):
+    return redirect(url_for('admin_dashboard') + '#' + ancla)
+
+
 # ==========================================
-# 3. INICIO Y RUTAS DEL CLIENTE
+# 3. PÁGINAS PÚBLICAS Y CLIENTE
 # ==========================================
 @app.route('/')
 def home():
-    return render_template('welcome.html', permisos=PERMISOS)
+    return render_template('welcome.html', **sitio.datos_portada())
 
 
 @app.route('/login-mesa', methods=['GET', 'POST'])
 def login_mesa():
     if request.method == 'POST':
+        if (minutos := limitador.minutos_bloqueado('mesa')):
+            flash(f'Demasiados intentos fallidos. Espera {minutos} min o pídele ayuda a tu mesero.', 'error')
+            return redirect(url_for('login_mesa'))
         numero_mesa = request.form.get('numero_mesa', type=int)
         password = request.form.get('password', '')
-        mesa = Mesa.query.filter_by(numero=numero_mesa).first() if numero_mesa is not None else None
+        mesa = Mesa.query.filter_by(numero=numero_mesa, activa=True).first() if numero_mesa is not None else None
 
         if mesa and check_password_hash(mesa.password_hash, password):
+            limitador.registrar_exito('mesa')
             session['mesa_id'] = mesa.id
             session['mesa_numero'] = mesa.numero
             session.pop('cuenta_id', None)
             return redirect(url_for('ver_carta'))
+        limitador.registrar_fallo('mesa')
         flash('Número de mesa o contraseña incorrectos.', 'error')
         return redirect(url_for('login_mesa'))
 
-    mesas_disponibles = Mesa.query.order_by(Mesa.numero).all()
-    return render_template('login_mesa.html', mesas=mesas_disponibles)
+    return render_template('login_mesa.html', mesas=mesas_en_servicio())
 
 
 @app.route('/carta')
 def ver_carta():
     if 'mesa_id' not in session:
         return redirect(url_for('login_mesa'))
+    if rol_actual() == 'cocina':
+        return redirect(url_for('cocina.pantalla'))
 
     mesa_id = session['mesa_id']
     cuentas = cuentas_abiertas(mesa_id)
@@ -156,27 +242,24 @@ def ver_carta():
     if sugerida is None and len(cuentas) == 1:
         sugerida = cuentas[0].id
 
-    platos_comida = Plato.query.filter_by(categoria='Comida', disponible=True).all()
-    platos_bebida = Plato.query.filter_by(categoria='Bebida', disponible=True).all()
-    platos_golosinas = Plato.query.filter_by(categoria='Golosinas', disponible=True).all()
-    platos_piscina = Plato.query.filter_by(categoria='Piscina', disponible=True).all()
-
     # «Más pedido»: los 3 productos con más unidades vendidas (mínimo 3), según los pedidos reales.
     unidades = db.func.sum(DetallePedido.cantidad)
     mas_vendidos = (db.session.query(DetallePedido.plato_id, unidades)
                     .group_by(DetallePedido.plato_id).order_by(unidades.desc()).limit(3).all())
     populares = {plato_id for plato_id, total in mas_vendidos if (total or 0) >= 3}
 
+    desde = obtener_hora_peru() - timedelta(hours=cocina.VENTANA_HORAS)
+    seguimiento = (Comanda.query.filter(Comanda.mesa_id == mesa_id, Comanda.fecha_hora >= desde,
+                                        Comanda.estado != 'Entregado')
+                   .order_by(Comanda.fecha_hora.desc()).all())
+
     return render_template('index.html',
                            populares=populares,
                            mesa_numero=session.get('mesa_numero'),
-                           comidas=platos_comida,
-                           bebidas=platos_bebida,
-                           golosinas=platos_golosinas,
-                           piscina=platos_piscina,
-                           mesas=Mesa.query.order_by(Mesa.numero).all(),
+                           secciones=sitio.carta_por_categoria(),
                            cuentas=cuentas,
                            cuenta_sugerida=sugerida,
+                           seguimiento=[c for c in seguimiento if c.detalles],
                            total_mesa=round(sum(c.total for c in cuentas), 2),
                            largo_nombre=LARGO_NOMBRE_CUENTA)
 
@@ -197,16 +280,11 @@ def enviar_pedido():
             cantidad = int(valor or 0)
         except ValueError:
             continue
-        if cantidad <= 0:
+        if not 0 < cantidad <= 99:
             continue
         plato_db = db.session.get(Plato, id_plato)
         if plato_db and plato_db.disponible:
-            platos_pedidos.append({
-                'plato': plato_db,
-                'plato_id': id_plato,
-                'cantidad': cantidad,
-                'precio_unitario': plato_db.precio,
-            })
+            platos_pedidos.append((plato_db, cantidad))
 
     if not platos_pedidos:
         flash('Debes seleccionar al menos un producto.', 'error')
@@ -233,16 +311,14 @@ def enviar_pedido():
     if mesero and pedido_actual.mesero_id is None:
         pedido_actual.mesero_id = mesero.id
 
-    for item in platos_pedidos:
-        detalle = DetallePedido(
-            pedido_id=pedido_actual.id,
-            plato_id=item['plato_id'],
-            plato=item['plato'],
-            cantidad=item['cantidad'],
-            precio_unitario=item['precio_unitario'],
-        )
+    nuevos = []
+    for plato, cantidad in platos_pedidos:
+        detalle = DetallePedido(pedido_id=pedido_actual.id, plato_id=plato.id, plato=plato,
+                                cantidad=cantidad, precio_unitario=plato.precio)
         db.session.add(detalle)
+        nuevos.append(detalle)
     db.session.flush()
+    cocina.crear_comanda(mesa_id, nuevos, mesero=mesero, observacion=request.form.get('observacion'))
     db.session.expire(pedido_actual, ['detalles'])
     recalcular_total(pedido_actual)
 
@@ -262,50 +338,59 @@ def gracias():
 
 @app.route('/logout')
 def logout():
-    """Sale de la mesa. Un mesero conserva su sesión y vuelve a su panel."""
+    """Sale de la mesa. El personal conserva su sesión y vuelve a su panel."""
     for clave in ('mesa_id', 'mesa_numero', 'cuenta_id', 'cuenta_enviada'):
         session.pop(clave, None)
-    if mesero_actual():
-        return redirect(url_for('panel_mesero'))
+    if rol_actual() in INICIO_ROL:
+        return redirect(url_for(INICIO_ROL[rol_actual()]))
     return redirect(url_for('login_mesa'))
 
 
 # ==========================================
-# 4. RUTAS DEL MESERO Y SINCRONIZACIÓN EN VIVO
+# 4. PERSONAL: INGRESO, SALÓN Y SINCRONIZACIÓN
 # ==========================================
 @app.route('/api/salon/estado')
 @personal_requerido
 def api_estado_salon():
-    """Huella ligera del estado actual del salón para sincronizar paneles sin recargar innecesariamente."""
+    """Huella ligera del salón (cuentas y comandas) para sincronizar paneles sin recargar de más."""
     abiertos = Pedido.query.filter_by(estado='Pendiente').all()
     items = sum(sum(d.cantidad for d in p.detalles) for p in abiertos)
     total = round(sum(p.total for p in abiertos), 2)
     ultimo_id = max((p.id for p in abiertos), default=0)
-    firma = f"{len(abiertos)}:{items}:{total:.2f}:{ultimo_id}"
-    return jsonify({'firma': firma, 'cuentas': len(abiertos), 'items': items, 'total': total})
+    firma_cocina, activas = cocina.firma_comandas()
+    marcadas = ''.join(str(m.id) for m in Mesa.query.filter_by(reservada=True).all())
+    firma = f"{len(abiertos)}:{items}:{total:.2f}:{ultimo_id}:{firma_cocina}:{marcadas}:{reservas.firma_reservas()}"
+    return jsonify({'firma': firma, 'cuentas': len(abiertos), 'items': items, 'total': total,
+                    'listas': sum(c.estado == 'Listo' for c in activas)})
 
 
 @app.route('/mesero/login', methods=['GET', 'POST'])
 def login_mesero():
+    """Ingreso del personal (meseros, caja y cocina). Cada uno llega a su panel."""
     if request.method == 'POST':
-        mesero = Mesero.query.filter_by(id=request.form.get('mesero_id', type=int), activo=True).first()
-        if mesero and check_password_hash(mesero.password_hash, request.form.get('password', '')):
-            session['mesero_id'] = mesero.id
-            session['mesero_nombre'] = mesero.nombre
-            return redirect(url_for('panel_mesero'))
-        flash('Mesero o clave incorrectos.', 'error')
+        if (minutos := limitador.minutos_bloqueado('mesero')):
+            flash(f'Demasiados intentos fallidos. Espera {minutos} min o pide al administrador que revise tu clave.', 'error')
+            return redirect(url_for('login_mesero'))
+        persona = Mesero.query.filter_by(id=request.form.get('mesero_id', type=int), activo=True).first()
+        if persona and check_password_hash(persona.password_hash, request.form.get('password', '')):
+            limitador.registrar_exito('mesero')
+            iniciar_sesion_personal(persona)
+            return redirect(url_for(INICIO_ROL.get(persona.rol, 'panel_mesero')))
+        limitador.registrar_fallo('mesero')
+        flash('Nombre o clave incorrectos.', 'error')
         return redirect(url_for('login_mesero'))
-    meseros = Mesero.query.filter_by(activo=True).order_by(Mesero.nombre).all()
-    return render_template('login_mesero.html', meseros=meseros)
+    equipo = Mesero.query.filter_by(activo=True).order_by(Mesero.nombre).all()
+    return render_template('login_mesero.html', meseros=equipo)
 
 
 @app.route('/mesero')
 @personal_requerido
 def panel_mesero():
-    mesas = Mesa.query.order_by(Mesa.numero).all()
+    mesas = mesas_en_servicio()
     cuentas = {mesa.id: cuentas_abiertas(mesa.id) for mesa in mesas}
     return render_template('mesero.html', mesas=mesas, cuentas=cuentas, permisos=PERMISOS['mesero'],
-                           largo_nombre=LARGO_NOMBRE_CUENTA)
+                           largo_nombre=LARGO_NOMBRE_CUENTA, listas=cocina.comandas_listas(),
+                           reservas_hoy=reservas.reservas_de_hoy())
 
 
 @app.route('/mesero/mesa/<int:mesa_id>')
@@ -318,15 +403,29 @@ def atender_mesa(mesa_id):
     return redirect(url_for('ver_carta'))
 
 
+@app.route('/mesas/<int:mesa_id>/reserva', methods=['POST'])
+@personal_requerido
+def reservar_mesa(mesa_id):
+    mesa = db.get_or_404(Mesa, mesa_id)
+    if mesa.reservada:
+        mesa.reservada, mesa.nota_reserva = False, None
+        flash(f'Mesa {mesa.numero} liberada.', 'success')
+    else:
+        mesa.reservada = True
+        mesa.nota_reserva = ' '.join(request.form.get('nota', '').split())[:80] or None
+        flash(f'Mesa {mesa.numero} reservada{": " + mesa.nota_reserva if mesa.nota_reserva else ""}.', 'success')
+    db.session.commit()
+    return redirect(destino_panel())
+
+
 @app.route('/mesero/logout')
 def logout_mesero():
-    for clave in ('mesero_id', 'mesero_nombre', 'mesa_id', 'mesa_numero', 'cuenta_id'):
-        session.pop(clave, None)
+    cerrar_sesion_personal()
     return redirect(url_for('home'))
 
 
 # ==========================================
-# 5. CUENTAS SEPARADAS (mesero y administrador)
+# 5. CUENTAS: SEPARAR, RENOMBRAR Y CORREGIR
 # ==========================================
 @app.route('/cuentas/<int:pedido_id>/separar', methods=['GET', 'POST'])
 @personal_requerido
@@ -391,6 +490,8 @@ def separar_cuenta(pedido_id):
                 pedido_id=destino.id,
                 plato_id=detalle.plato_id,
                 plato=detalle.plato,
+                comanda_id=detalle.comanda_id,
+                nota=detalle.nota,
                 cantidad=unidades,
                 precio_unitario=detalle.precio_unitario,
                 hora_pedido=detalle.hora_pedido,
@@ -429,82 +530,6 @@ def renombrar_cuenta(pedido_id):
     return redirect(volver)
 
 
-# ==========================================
-# 6. RUTAS DE ADMINISTRACIÓN
-# ==========================================
-@app.route('/admin-login', methods=['GET', 'POST'])
-def admin_login():
-    if request.method == 'POST':
-        password = request.form.get('password', '').strip()
-        pedido = request.args.get('pedido', type=int)
-        if password == ADMIN_PASSWORD:
-            session['admin_logged_in'] = True
-            return redirect(url_for('admin_dashboard', pedido=pedido))
-        flash('Contraseña incorrecta.', 'error')
-        return redirect(url_for('admin_login', pedido=pedido))
-    return render_template('login_admin.html', pedido=request.args.get('pedido', type=int))
-
-
-@app.route('/admin')
-@solo_admin
-def admin_dashboard():
-    todas_mesas = Mesa.query.order_by(Mesa.numero).all()
-    todos_platos = Plato.query.all()
-    pedidos_pagados = Pedido.query.filter_by(estado='Pagado').order_by(Pedido.fecha_hora.desc()).all()
-    ganancias_hoy = round(sum(pedido.total for pedido in pedidos_pagados), 2)
-    desglose_turno = {
-        'Efectivo': round(sum(p.total for p in pedidos_pagados if p.metodo_pago == 'Efectivo'), 2),
-        'Yape/Plin': round(sum(p.total for p in pedidos_pagados if p.metodo_pago == 'Yape/Plin'), 2),
-        'Tarjeta': round(sum(p.total for p in pedidos_pagados if p.metodo_pago == 'Tarjeta'), 2),
-    }
-    cierres = CierreCaja.query.order_by(CierreCaja.fecha_cierre.desc()).limit(30).all()
-
-    return render_template('admin.html', mesas=todas_mesas, platos=todos_platos, ganancias=ganancias_hoy,
-                           pedidos_pagados=pedidos_pagados, desglose_turno=desglose_turno, cierres=cierres,
-                           cuentas={mesa.id: cuentas_abiertas(mesa.id) for mesa in todas_mesas},
-                           meseros=Mesero.query.order_by(Mesero.activo.desc(), Mesero.nombre).all())
-
-
-@app.route('/admin/exportar-csv')
-@solo_admin
-def exportar_csv():
-    def celda(valor):
-        texto = str(valor)
-        return "'" + texto if texto[:1] in ('=', '+', '-', '@') else texto
-
-    salida = io.StringIO()
-    escritor = csv.writer(salida)
-    escritor.writerow(['Ticket', 'Fecha', 'Mesa', 'Cuenta', 'Mesero', 'Detalle', 'Metodo de pago', 'Total', 'Recibido', 'Vuelto'])
-    for pedido in Pedido.query.filter_by(estado='Pagado').order_by(Pedido.fecha_hora).all():
-        detalle = ' | '.join(f"{d.cantidad} x {d.plato.nombre if d.plato else 'Producto eliminado'}" for d in pedido.detalles)
-        escritor.writerow([f'{pedido.id:06d}', pedido.fecha_hora.strftime('%d/%m/%Y %H:%M'), pedido.mesa_asignada.numero,
-                           celda(pedido.etiqueta_cuenta), celda(pedido.mesero.nombre if pedido.mesero else ''), celda(detalle),
-                           pedido.metodo_pago, f'{pedido.total:.2f}', f'{pedido.monto_recibido:.2f}', f'{pedido.vuelto:.2f}'])
-
-    nombre = f"ventas-selva-del-prado-{obtener_hora_peru().strftime('%Y-%m-%d')}.csv"
-    return Response('\ufeff' + salida.getvalue(), mimetype='text/csv; charset=utf-8',
-                    headers={'Content-Disposition': f'attachment; filename={nombre}'})
-
-
-@app.route('/admin/copia-seguridad')
-@solo_admin
-def copia_seguridad():
-    def imagen_base64(imagen):
-        ruta = os.path.join(app.config['UPLOAD_FOLDER'], os.path.basename(imagen or ''))
-        if not imagen or imagen.startswith('http') or not os.path.isfile(ruta):
-            return None
-        tipo = mimetypes.guess_type(ruta)[0] or 'application/octet-stream'
-        with open(ruta, 'rb') as archivo:
-            return f'data:{tipo};base64,' + base64.b64encode(archivo.read()).decode('ascii')
-
-    catalogo = [{'id': p.id, 'nombre': p.nombre, 'descripcion': p.descripcion, 'precio': p.precio, 'categoria': p.categoria,
-                 'disponible': p.disponible, 'imagen': p.imagen, 'imagen_base64': imagen_base64(p.imagen)} for p in Plato.query.all()]
-    fecha = obtener_hora_peru()
-    copia = {'exportado': fecha.isoformat(timespec='seconds'), 'platos': catalogo}
-    return Response(json.dumps(copia, ensure_ascii=False, indent=2), mimetype='application/json',
-                    headers={'Content-Disposition': f"attachment; filename=menu-selva-del-prado-{fecha.strftime('%Y-%m-%d')}.json"})
-
-
 @app.route('/admin/pedido/editar-detalle/<int:detalle_id>', methods=['POST'])
 @personal_requerido
 def editar_detalle(detalle_id):
@@ -520,27 +545,134 @@ def editar_detalle(detalle_id):
         return redirect(volver)
 
     if accion == 'sumar':
-        detalle.cantidad += 1
-    elif accion == 'restar' and detalle.cantidad > 1:
-        detalle.cantidad -= 1
+        if request.form.get('volver') == 'admin':
+            detalle.cantidad += 1  # en caja se corrige la cuenta: no es un pedido nuevo para cocina
+        elif not detalle.plato or not detalle.plato.disponible:
+            flash('Ese plato ya no está disponible.', 'error')
+            return redirect(volver)
+        elif sumar_uno(detalle):
+            flash(f'1 más de {detalle.plato.nombre} para {pedido.etiqueta_cuenta}: ya está en cocina.', 'success')
     elif accion in ('restar', 'eliminar'):
-        db.session.delete(detalle)
+        # Toda anulación queda registrada para el reporte: quién, cuándo, qué y por qué.
+        quitar_unidades(detalle, 1 if accion == 'restar' else detalle.cantidad,
+                        motivo=' '.join(request.form.get('motivo', '').split())[:120] or None)
     else:
         return redirect(volver)
-    db.session.flush()
-    db.session.expire(pedido, ['detalles'])
-
-    if DetallePedido.query.filter_by(pedido_id=pedido.id).count() == 0:
-        db.session.delete(pedido)
-    else:
-        recalcular_total(pedido)
+    cerrar_cambios(pedido)
 
     db.session.commit()
     return redirect(volver)
 
 
-@app.route('/admin/cobrar/<int:pedido_id>', methods=['POST'])
+# ==========================================
+# 6. CAJA (cajero y administrador)
+# ==========================================
+@app.route('/admin-login', methods=['GET', 'POST'])
+def admin_login():
+    if request.method == 'POST':
+        pedido = request.args.get('pedido', type=int)
+        if (minutos := limitador.minutos_bloqueado('admin')):
+            flash(f'Demasiados intentos fallidos. Por seguridad, espera {minutos} min antes de volver a intentar.', 'error')
+            return redirect(url_for('admin_login', pedido=pedido))
+        password = request.form.get('password', '')
+        admin = Administrador.query.order_by(Administrador.id).first()
+        if admin and check_password_hash(admin.password_hash, password):
+            limitador.registrar_exito('admin')
+            iniciar_sesion_admin(admin)
+            return redirect(url_for('admin_dashboard', pedido=pedido))
+        limitador.registrar_fallo('admin')
+        flash('Contraseña incorrecta.', 'error')
+        return redirect(url_for('admin_login', pedido=pedido))
+    return render_template('login_admin.html', pedido=request.args.get('pedido', type=int))
+
+
+def desglose_por_metodo(pedidos):
+    return {m: round(sum(p.total for p in pedidos if (p.metodo_pago or 'Efectivo') == m), 2) for m in METODOS_PAGO}
+
+
+def total_por_pos(pedidos):
+    """Lo cobrado con el POS (tarjetas y Yape/Plin por POS), para comparar con CulqiPanel."""
+    return round(sum(p.total for p in pedidos if p.por_pos), 2)
+
+
+def error_pago_pos(pedido, total, numero):
+    """Motivo por el que no se puede registrar un pago hecho con el POS, o None si está en orden."""
+    mostrado = leer_importe(request.form.get('total_mostrado'))
+    if mostrado is None or abs(mostrado - total) >= 0.01:
+        anterior = f' (antes S/ {mostrado:.2f})' if mostrado is not None else ''
+        return (f'La cuenta cambió mientras cobrabas: ahora es S/ {total:.2f}{anterior}. '
+                'Revisa el monto que cobraste en el POS antes de registrar el pago.')
+    if request.form.get('pos_aprobado') != '1':
+        return 'Confirma que el POS muestra el pago como aprobado antes de registrarlo.'
+    if parece_numero_de_tarjeta(numero):
+        return 'Eso parece un número de tarjeta. Por seguridad no se guarda: escribe el número de operación del voucher.'
+    if not re.fullmatch(rf'[A-Za-z0-9_-]{{3,{LARGO_OPERACION}}}', numero):
+        return 'Escribe el número de operación que sale en el voucher del POS (solo letras, números y guiones).'
+    repetido = Pedido.query.filter(Pedido.estado == 'Pagado', Pedido.por_pos.is_(True), Pedido.id != pedido.id,
+                                   db.func.lower(Pedido.numero_operacion) == numero.lower()).first()
+    if repetido:
+        return f'La operación {numero} ya se registró en el ticket {repetido.id:06d} de este turno. Revisa el voucher.'
+    return None
+
+
+@app.route('/admin')
+@caja_requerida
+def admin_dashboard():
+    todas_mesas = Mesa.query.order_by(Mesa.numero).all()
+    pedidos_pagados = (Pedido.query.filter_by(estado='Pagado')
+                       .order_by(db.func.coalesce(Pedido.fecha_pago, Pedido.fecha_hora).desc()).all())
+    ganancias_hoy = round(sum(pedido.total for pedido in pedidos_pagados), 2)
+    datos = dict(mesas=todas_mesas, ganancias=ganancias_hoy, pedidos_pagados=pedidos_pagados,
+                 desglose_turno=desglose_por_metodo(pedidos_pagados), total_pos=total_por_pos(pedidos_pagados),
+                 largo_operacion=LARGO_OPERACION,
+                 cierres=CierreCaja.query.order_by(CierreCaja.fecha_cierre.desc()).limit(30).all(),
+                 cuentas={mesa.id: cuentas_abiertas(mesa.id) for mesa in todas_mesas},
+                 platos=Plato.query.all())
+    if rol_actual() == 'admin':
+        datos.update(
+            categorias=sitio.todas_las_categorias(), iconos_categoria=sitio.ICONOS_CATEGORIA,
+            meseros=Mesero.query.order_by(Mesero.activo.desc(), Mesero.rol, Mesero.nombre).all(),
+            campos_negocio=sitio.CAMPOS_NEGOCIO,
+            suscriptores=sitio.Suscriptor.query.order_by(sitio.Suscriptor.fecha.desc()).all(),
+            anulaciones=Anulacion.query.order_by(Anulacion.fecha.desc()).limit(15).all())
+    return render_template('admin.html', **datos)
+
+
+@app.route('/admin/exportar-csv')
+@caja_requerida
+def exportar_csv():
+    """Ventas cobradas del turno actual (las de otras fechas están en Reportes)."""
+    hoy = obtener_hora_peru().date()
+    return redirect(url_for('reportes.exportar', desde=(hoy - timedelta(days=1)).isoformat(), hasta=hoy.isoformat()))
+
+
+@app.route('/admin/copia-seguridad')
 @solo_admin
+def copia_seguridad():
+    def imagen_base64(imagen):
+        if not imagen or imagen.startswith('http'):
+            return None
+        carpeta = os.path.join(basedir, 'static') if imagen.startswith('img/') else app.config['UPLOAD_FOLDER']
+        ruta = os.path.join(carpeta, imagen if imagen.startswith('img/') else os.path.basename(imagen))
+        if not os.path.isfile(ruta):
+            return None
+        tipo = mimetypes.guess_type(ruta)[0] or 'application/octet-stream'
+        with open(ruta, 'rb') as archivo:
+            return f'data:{tipo};base64,' + base64.b64encode(archivo.read()).decode('ascii')
+
+    catalogo = [{'id': p.id, 'nombre': p.nombre, 'descripcion': p.descripcion, 'presentacion': p.presentacion,
+                 'precio': p.precio, 'categoria': p.categoria, 'disponible': p.disponible, 'imagen': p.imagen,
+                 'imagen_base64': imagen_base64(p.imagen)} for p in Plato.query.all()]
+    categorias = [{'nombre': c.nombre, 'titulo': c.titulo, 'descripcion': c.descripcion, 'orden': c.orden}
+                  for c in sitio.todas_las_categorias()]
+    fecha = obtener_hora_peru()
+    copia = {'exportado': fecha.isoformat(timespec='seconds'), 'categorias': categorias, 'platos': catalogo}
+    return Response(json.dumps(copia, ensure_ascii=False, indent=2), mimetype='application/json',
+                    headers={'Content-Disposition': f"attachment; filename=carta-selva-del-prado-{fecha.strftime('%Y-%m-%d')}.json"})
+
+
+@app.route('/admin/cobrar/<int:pedido_id>', methods=['POST'])
+@caja_requerida
 def cobrar_pedido(pedido_id):
     pedido = db.session.get(Pedido, pedido_id)
     if not pedido:
@@ -568,48 +700,72 @@ def cobrar_pedido(pedido_id):
     else:
         recibido = total
 
+    # La tarjeta siempre pasa por el POS; Yape/Plin puede ir al POS o directo al celular del negocio.
+    por_pos = metodo == 'Tarjeta' or (metodo == 'Yape/Plin' and request.form.get('canal_yape') == 'pos')
+    numero_operacion = request.form.get('numero_operacion', '').strip() if por_pos else None
+    if por_pos:
+        error = error_pago_pos(pedido, total, numero_operacion)
+        if error:
+            db.session.commit()  # conserva el total recalculado para que la caja muestre el monto vigente
+            flash(error, 'error')
+            return redirect(volver)
+
     pedido.estado = 'Pagado'
     pedido.metodo_pago = metodo
+    pedido.por_pos = por_pos
+    pedido.numero_operacion = numero_operacion
     pedido.monto_recibido = recibido
     pedido.vuelto = round(recibido - total, 2)
+    pedido.fecha_pago = obtener_hora_peru()
+    pedido.cobrado_por = nombre_usuario_actual()
     db.session.commit()
     return redirect(url_for('ver_boleta', pedido_id=pedido.id))
 
 
 @app.route('/admin/boleta/<int:pedido_id>')
-@solo_admin
+@caja_requerida
 def ver_boleta(pedido_id):
     pedido = db.get_or_404(Pedido, pedido_id)
     return render_template('boleta.html', pedido=pedido)
 
 
 @app.route('/admin/limpiar-caja', methods=['POST'])
-@solo_admin
+@caja_requerida
 def limpiar_caja():
     pedidos_pagados = Pedido.query.filter_by(estado='Pagado').all()
     if not pedidos_pagados:
         flash('No hay ventas cobradas en este turno para realizar un cierre.', 'error')
-        return redirect(url_for('admin_dashboard'))
+        return volver_a('ventas')
 
+    desglose = desglose_por_metodo(pedidos_pagados)
     total_general = round(sum(p.total for p in pedidos_pagados), 2)
-    total_efectivo = round(sum(p.total for p in pedidos_pagados if p.metodo_pago == 'Efectivo'), 2)
-    total_yape_plin = round(sum(p.total for p in pedidos_pagados if p.metodo_pago == 'Yape/Plin'), 2)
-    total_tarjeta = round(sum(p.total for p in pedidos_pagados if p.metodo_pago == 'Tarjeta'), 2)
-
-    cierre = CierreCaja(
+    db.session.add(CierreCaja(
         cantidad_tickets=len(pedidos_pagados),
         total_general=total_general,
-        total_efectivo=total_efectivo,
-        total_yape_plin=total_yape_plin,
-        total_tarjeta=total_tarjeta,
-    )
-    db.session.add(cierre)
-
+        total_efectivo=desglose['Efectivo'],
+        total_yape_plin=desglose['Yape/Plin'],
+        total_tarjeta=desglose['Tarjeta'],
+        total_transferencia=desglose['Transferencia'],
+        total_pos=total_por_pos(pedidos_pagados),
+        cerrado_por=nombre_usuario_actual(),
+    ))
     for p in pedidos_pagados:
         p.estado = 'Archivado'
     db.session.commit()
     flash(f'Cierre registrado por S/ {total_general:.2f} ({len(pedidos_pagados)} tickets). Caja reiniciada a S/ 0.00.', 'success')
-    return redirect(url_for('admin_dashboard'))
+    return volver_a('cierres')
+
+
+# ==========================================
+# 7. ADMINISTRACIÓN: MESAS
+# ==========================================
+def _leer_datos_mesa(mesa):
+    capacidad = request.form.get('capacidad', type=int)
+    if capacidad is None or not 1 <= capacidad <= 40:
+        return 'La capacidad debe ser entre 1 y 40 personas.'
+    mesa.capacidad = capacidad
+    mesa.ubicacion = ' '.join(request.form.get('ubicacion', '').split())[:50] or 'Salón'
+    return None
 
 
 @app.route('/admin/mesa/agregar', methods=['POST'])
@@ -617,21 +773,50 @@ def limpiar_caja():
 def agregar_mesa():
     numero = request.form.get('numero', type=int)
     password_personalizada = request.form.get('password', '').strip()
-    if numero is None or numero <= 0:
-        flash('El número de mesa debe ser un entero positivo.', 'error')
-        return redirect(url_for('admin_dashboard'))
-    if not password_personalizada:
-        flash('Escribe una contraseña para la mesa.', 'error')
-        return redirect(url_for('admin_dashboard'))
+    if numero is None or not 0 < numero < 1000:
+        flash('El número de mesa debe ser un entero entre 1 y 999.', 'error')
+        return volver_a('mesas')
+    if (error := validar_clave(password_personalizada, 'mesa')):
+        flash(f'Clave de la mesa no válida: {error}', 'error')
+        return volver_a('mesas')
     if Mesa.query.filter_by(numero=numero).first():
         flash(f'La mesa {numero} ya existe.', 'error')
-        return redirect(url_for('admin_dashboard'))
+        return volver_a('mesas')
 
     nueva_mesa = Mesa(numero=numero, password_hash=generate_password_hash(password_personalizada))
+    if (error := _leer_datos_mesa(nueva_mesa)):
+        flash(error, 'error')
+        return volver_a('mesas')
     db.session.add(nueva_mesa)
     db.session.commit()
     flash(f'Mesa {numero} agregada.', 'success')
-    return redirect(url_for('admin_dashboard'))
+    return volver_a('mesas')
+
+
+@app.route('/admin/mesa/<int:id>/editar', methods=['POST'])
+@solo_admin
+def editar_mesa(id):
+    mesa = db.get_or_404(Mesa, id)
+    if (error := _leer_datos_mesa(mesa)):
+        db.session.rollback()
+        flash(error, 'error')
+    else:
+        db.session.commit()
+        flash(f'Mesa {mesa.numero} actualizada.', 'success')
+    return volver_a('mesas')
+
+
+@app.route('/admin/mesa/<int:id>/toggle', methods=['POST'])
+@solo_admin
+def toggle_mesa(id):
+    mesa = db.get_or_404(Mesa, id)
+    if mesa.activa and cuentas_abiertas(mesa.id):
+        flash(f'La mesa {mesa.numero} tiene cuentas por cobrar. Cóbralas antes de retirarla.', 'error')
+        return volver_a('mesas')
+    mesa.activa = not mesa.activa
+    db.session.commit()
+    flash(f'Mesa {mesa.numero} {"vuelve al servicio" if mesa.activa else "fuera de servicio"}.', 'success')
+    return volver_a('mesas')
 
 
 @app.route('/admin/mesa/cambiar-clave/<int:id>', methods=['POST'])
@@ -639,73 +824,87 @@ def agregar_mesa():
 def cambiar_clave_mesa(id):
     mesa = db.session.get(Mesa, id)
     nueva_clave = request.form.get('nueva_clave', '').strip()
-    if mesa and nueva_clave:
+    error = validar_clave(nueva_clave, 'mesa')
+    if mesa and not error:
         mesa.password_hash = generate_password_hash(nueva_clave)
         db.session.commit()
         flash(f'Clave de la Mesa {mesa.numero} actualizada.', 'success')
     elif mesa:
-        flash('La clave de la mesa no puede estar vacía.', 'error')
-    return redirect(url_for('admin_dashboard'))
+        flash(f'Clave de la mesa no válida: {error}', 'error')
+    return volver_a('mesas')
+
+
+# ==========================================
+# 8. ADMINISTRACIÓN: CARTA
+# ==========================================
+def _categoria_valida(nombre):
+    return Categoria.query.filter_by(nombre=nombre).first() is not None
 
 
 @app.route('/admin/plato/agregar', methods=['POST'])
 @solo_admin
 def agregar_plato():
-    nombre = ' '.join((request.form.get('nombre') or '').split())
-    descripcion = (request.form.get('descripcion') or '').strip()
+    nombre = ' '.join((request.form.get('nombre') or '').split())[:100]
+    descripcion = (request.form.get('descripcion') or '').strip()[:500]
+    presentacion = ' '.join((request.form.get('presentacion') or '').split())[:40] or None
     precio = leer_importe(request.form.get('precio'))
     categoria = (request.form.get('categoria') or '').strip()
 
-    if not nombre or not categoria:
+    if not nombre or not _categoria_valida(categoria):
         flash('El nombre y la categoría del producto son obligatorios.', 'error')
-        return redirect(url_for('admin_dashboard'))
-    if precio is None or precio <= 0:
+        return volver_a('carta')
+    if precio is None or not 0 < precio < 10000:
         flash('El precio debe ser un número mayor que 0.', 'error')
-        return redirect(url_for('admin_dashboard'))
+        return volver_a('carta')
 
     nombre_imagen, error_img = guardar_imagen_subida(request.files.get('imagen'))
     if error_img:
         flash(error_img, 'error')
-        return redirect(url_for('admin_dashboard'))
-    if not nombre_imagen:
-        nombre_imagen = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80'
+        return volver_a('carta')
 
-    nuevo_plato = Plato(nombre=nombre, descripcion=descripcion, precio=precio, categoria=categoria, imagen=nombre_imagen)
-    db.session.add(nuevo_plato)
+    db.session.add(Plato(nombre=nombre, descripcion=descripcion, presentacion=presentacion, precio=precio,
+                         categoria=categoria, imagen=nombre_imagen or FOTO_POR_DEFECTO,
+                         va_a_cocina=request.form.get('va_a_cocina') == '1'))
     db.session.commit()
     flash(f'{nombre} agregado a la carta.', 'success')
-    return redirect(url_for('admin_dashboard'))
+    return volver_a('carta')
 
 
 @app.route('/admin/plato/editar/<int:id>', methods=['POST'])
 @solo_admin
 def editar_plato(id):
-    destino = url_for('ver_carta') if request.form.get('volver') == 'carta' and 'mesa_id' in session else url_for('admin_dashboard')
+    destino = url_for('ver_carta') if request.form.get('volver') == 'carta' and 'mesa_id' in session \
+        else url_for('admin_dashboard') + '#carta'
     plato = db.session.get(Plato, id)
     if not plato:
         return redirect(destino)
 
     if 'nombre' in request.form:
-        nombre = ' '.join(request.form['nombre'].split())
+        nombre = ' '.join(request.form['nombre'].split())[:100]
         if not nombre:
             flash('El nombre del producto no puede estar vacío.', 'error')
             return redirect(destino)
         plato.nombre = nombre
     if 'descripcion' in request.form:
-        plato.descripcion = request.form['descripcion'].strip()
+        plato.descripcion = request.form['descripcion'].strip()[:500]
+    if 'presentacion' in request.form:
+        plato.presentacion = ' '.join(request.form['presentacion'].split())[:40] or None
     if 'categoria' in request.form:
         categoria = request.form['categoria'].strip()
-        if not categoria:
-            flash('La categoría no puede estar vacía.', 'error')
+        if not _categoria_valida(categoria):
+            db.session.rollback()
+            flash('Elige una categoría de la lista.', 'error')
             return redirect(destino)
         plato.categoria = categoria
     if 'precio' in request.form:
         precio = leer_importe(request.form['precio'])
-        if precio is None or precio <= 0:
+        if precio is None or not 0 < precio < 10000:
             db.session.rollback()
             flash('Error: El precio debe ser un número mayor que 0.', 'error')
             return redirect(destino)
         plato.precio = precio
+    if 'categoria' in request.form:  # el formulario completo de edición incluye la casilla de cocina
+        plato.va_a_cocina = request.form.get('va_a_cocina') == '1'
 
     nombre_imagen, error_img = guardar_imagen_subida(request.files.get('imagen'))
     if error_img:
@@ -727,13 +926,13 @@ def editar_precio_plato(id):
     nuevo_precio = request.form.get('nuevo_precio')
     if plato and nuevo_precio:
         precio = leer_importe(nuevo_precio)
-        if precio is None or precio <= 0:
+        if precio is None or not 0 < precio < 10000:
             flash('Error: El precio debe ser un número mayor que 0.', 'error')
         else:
             plato.precio = precio
             db.session.commit()
             flash(f'Precio de {plato.nombre} actualizado a S/ {plato.precio:.2f}', 'success')
-    return redirect(url_for('admin_dashboard'))
+    return volver_a('carta')
 
 
 @app.route('/admin/plato/toggle/<int:id>', methods=['POST'])
@@ -743,7 +942,7 @@ def toggle_plato(id):
     if plato:
         plato.disponible = not plato.disponible
         db.session.commit()
-    return redirect(url_for('admin_dashboard'))
+    return volver_a('carta')
 
 
 @app.route('/admin/plato/eliminar/<int:id>', methods=['POST'])
@@ -751,66 +950,129 @@ def toggle_plato(id):
 def eliminar_plato(id):
     plato = db.session.get(Plato, id)
     if plato:
-        if DetallePedido.query.filter_by(plato_id=plato.id).first():
+        if (DetallePedido.query.filter_by(plato_id=plato.id).first()
+                or ReservaPlato.query.filter_by(plato_id=plato.id).first()):
             plato.disponible = False
-            flash(f'{plato.nombre} tiene ventas registradas: se retiró de la carta en lugar de borrarse.', 'success')
+            flash(f'{plato.nombre} tiene ventas o reservas registradas: se retiró de la carta en lugar de borrarse.', 'success')
         else:
             db.session.delete(plato)
             flash(f'{plato.nombre} eliminado.', 'success')
         db.session.commit()
-    return redirect(url_for('admin_dashboard'))
+    return volver_a('carta')
 
 
+# ==========================================
+# 9. ADMINISTRACIÓN: EQUIPO Y CLAVES
+# ==========================================
 @app.route('/admin/mesero/agregar', methods=['POST'])
 @solo_admin
 def agregar_mesero():
     nombre = ' '.join(request.form.get('nombre', '').split())
     clave = request.form.get('password', '')
+    rol = request.form.get('rol', 'mesero')
     if not nombre or len(nombre) > 60:
-        flash('Escribe el nombre del mesero (hasta 60 caracteres).', 'error')
-    elif len(clave) < 4:
-        flash('La clave del mesero debe tener al menos 4 caracteres.', 'error')
+        flash('Escribe el nombre de la persona (hasta 60 caracteres).', 'error')
+    elif rol not in ROLES_PERSONAL:
+        flash('Elige un rol válido.', 'error')
+    elif (error := validar_clave(clave, 'mesero', nombre)):
+        flash(f'Clave no válida: {error}', 'error')
     elif any(m.nombre.casefold() == nombre.casefold() for m in Mesero.query.all()):
-        flash(f'Ya existe un mesero llamado {nombre}.', 'error')
+        flash(f'Ya existe alguien llamado {nombre} en el equipo.', 'error')
     else:
-        db.session.add(Mesero(nombre=nombre, password_hash=generate_password_hash(clave)))
+        db.session.add(Mesero(nombre=nombre, rol=rol, password_hash=generate_password_hash(clave)))
         db.session.commit()
-        flash(f'Mesero {nombre} registrado: ya puede ingresar desde el inicio con su clave.', 'success')
-    return redirect(url_for('admin_dashboard'))
+        flash(f'{nombre} se unió al equipo como {ROLES_PERSONAL[rol].lower()}. Ya puede ingresar con su clave.', 'success')
+    return volver_a('equipo')
+
+
+@app.route('/admin/mesero/<int:id>/rol', methods=['POST'])
+@solo_admin
+def cambiar_rol_mesero(id):
+    persona = db.get_or_404(Mesero, id)
+    rol = request.form.get('rol')
+    if rol in ROLES_PERSONAL and rol != persona.rol:
+        persona.rol = rol
+        db.session.commit()
+        flash(f'{persona.nombre} ahora es {ROLES_PERSONAL[rol].lower()}.', 'success')
+    return volver_a('equipo')
 
 
 @app.route('/admin/mesero/<int:id>/clave', methods=['POST'])
 @solo_admin
 def cambiar_clave_mesero(id):
-    mesero = db.get_or_404(Mesero, id)
+    persona = db.get_or_404(Mesero, id)
     clave = request.form.get('nueva_clave', '')
-    if len(clave) < 4:
-        flash('La clave del mesero debe tener al menos 4 caracteres.', 'error')
+    if (error := validar_clave(clave, 'mesero', persona.nombre)):
+        flash(f'Clave no válida: {error}', 'error')
     else:
-        mesero.password_hash = generate_password_hash(clave)
+        persona.password_hash = generate_password_hash(clave)
         db.session.commit()
-        flash(f'Clave de {mesero.nombre} actualizada.', 'success')
-    return redirect(url_for('admin_dashboard'))
+        flash(f'Clave de {persona.nombre} actualizada. Su sesión abierta se cerró.', 'success')
+    return volver_a('equipo')
 
 
 @app.route('/admin/mesero/<int:id>/toggle', methods=['POST'])
 @solo_admin
 def toggle_mesero(id):
-    mesero = db.get_or_404(Mesero, id)
-    mesero.activo = not mesero.activo
+    persona = db.get_or_404(Mesero, id)
+    persona.activo = not persona.activo
     db.session.commit()
-    flash(f'{mesero.nombre} {"puede ingresar de nuevo" if mesero.activo else "ya no puede ingresar"}.', 'success')
-    return redirect(url_for('admin_dashboard'))
+    flash(f'{persona.nombre} {"puede ingresar de nuevo" if persona.activo else "ya no puede ingresar"}.', 'success')
+    return volver_a('equipo')
+
+
+@app.route('/admin/cambiar-mi-clave', methods=['POST'])
+@solo_admin
+def cambiar_clave_admin():
+    admin = db.session.get(Administrador, session['admin_id'])
+    actual = request.form.get('clave_actual', '')
+    nueva = request.form.get('clave_nueva', '')
+    if not check_password_hash(admin.password_hash, actual):
+        flash('La clave actual no es correcta.', 'error')
+    elif nueva != request.form.get('clave_repetida', ''):
+        flash('La nueva clave y su confirmación no coinciden.', 'error')
+    elif nueva == actual:
+        flash('La nueva clave debe ser distinta de la actual.', 'error')
+    elif (error := validar_clave(nueva, 'admin')):
+        flash(f'Clave de administración no válida: {error}', 'error')
+    else:
+        admin.password_hash = generate_password_hash(nueva)
+        db.session.commit()
+        iniciar_sesion_admin(admin)  # esta sesión sigue; cualquier otra sesión de admin queda cerrada
+        flash('Clave de administración actualizada. Las demás sesiones de administración se cerraron.', 'success')
+    return volver_a('equipo')
 
 
 @app.route('/admin/logout')
 def admin_logout():
-    session.pop('admin_logged_in', None)
+    cerrar_sesion_admin()
     return redirect(url_for('admin_login'))
 
 
 # ==========================================
-# 7. INICIALIZACIÓN
+# 10. ERRORES
+# ==========================================
+@app.errorhandler(404)
+def no_encontrado(_error):
+    return render_template('error.html', codigo=404, titulo='No encontramos esta página',
+                           mensaje='Puede que el enlace esté mal escrito o que la página ya no exista.'), 404
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def archivo_grande(_error):
+    flash('La foto pesa demasiado. El máximo es 10 MB.', 'error')
+    return redirect(pagina_anterior_segura(url_for('home')))
+
+
+@app.errorhandler(500)
+def error_interno(_error):
+    db.session.rollback()
+    return render_template('error.html', codigo=500, titulo='Algo salió mal',
+                           mensaje='Tuvimos un problema al procesar tu solicitud. Inténtalo de nuevo en un momento.'), 500
+
+
+# ==========================================
+# 11. INICIALIZACIÓN
 # ==========================================
 with app.app_context():
     os.makedirs(os.path.join(basedir, 'instance'), exist_ok=True)
@@ -818,6 +1080,20 @@ with app.app_context():
 
     db.create_all()
     actualizar_esquema()
+    sitio.sembrar_datos_base()
+
+    if Administrador.query.first() is None:
+        # Primera vez: la clave sale de ADMIN_PASSWORD (si es segura) o se genera una al azar.
+        clave_inicial = os.environ.get('ADMIN_PASSWORD', '')
+        if validar_clave(clave_inicial, 'admin'):
+            clave_inicial = generar_clave('admin')
+            print('=' * 60)
+            print(' Cuenta de administración creada. Clave inicial:')
+            print(f'   {clave_inicial}')
+            print(' Guárdala y cámbiala desde Administración > Equipo.')
+            print('=' * 60)
+        db.session.add(Administrador(usuario='admin', password_hash=generate_password_hash(clave_inicial)))
+        db.session.commit()
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1')

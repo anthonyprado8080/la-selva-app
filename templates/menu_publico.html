@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Carta · {{ negocio.nombre }}{% endblock %}
+{% block meta_desc %}Carta de {{ negocio.nombre }}: platos amazónicos, refrescos de frutas de la selva y tragos, con precios y fotos.{% endblock %}
+{% block page_class %}page-flush{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <div>
+      <h1 class="page-banner-title">Nuestra carta</h1>
+      <p class="page-banner-lead">Precios en soles, incluyen impuestos.{% if not rol %} ¿Ya estás sentado? <a href="{{ url_for('login_mesa') }}" style="text-decoration:underline;text-underline-offset:4px;font-weight:700;">Pide desde tu mesa</a>.{% endif %}</p>
+    </div>
+    {% if secciones %}
+      <label class="input-icon menu-buscar"><span class="sr-only">Buscar en la carta</span>{{ icon('search') }}<input type="search" id="menu-buscar" class="input" placeholder="Buscar plato o bebida" autocomplete="off"></label>
+    {% endif %}
+  </div>
+</section>
+
+{% if secciones %}
+  <div class="container menu-public">
+    <nav class="menu-index" aria-label="Secciones de la carta">
+      {% for cat, platos in secciones %}
+        <a href="#cat-{{ cat.id }}" {% if loop.first %}aria-current="true"{% endif %}>{{ cat.titulo }} <small>{{ platos|length }}</small></a>
+      {% endfor %}
+    </nav>
+    <div>
+      {% for cat, platos in secciones %}
+        <section class="menu-section" id="cat-{{ cat.id }}" aria-labelledby="titulo-cat-{{ cat.id }}">
+          <div class="menu-section-head">
+            <h2 id="titulo-cat-{{ cat.id }}">{{ cat.titulo }}</h2>
+            {% if cat.descripcion %}<p>{{ cat.descripcion }}</p>{% endif %}
+          </div>
+          <div class="menu-list">
+            {% for p in platos %}
+              {% set nombre_plato = (p.nombre|capitalize if p.nombre.islower() else p.nombre)|trim %}
+              <article class="menu-item" id="plato-{{ p.id }}" data-buscar="{{ p.nombre|lower }} {{ (p.descripcion or '')|lower }}">
+                <div class="hoja-foto"><img src="{{ p.imagen|foto }}" alt="{{ nombre_plato }}" loading="lazy"></div>
+                <div class="menu-item-body">
+                  <div class="menu-item-top"><h3>{{ nombre_plato }}</h3><span class="precio">{{ p.precio|soles }}</span></div>
+                  {% if p.descripcion %}<p>{{ p.descripcion }}</p>{% endif %}
+                  {% if p.presentacion %}<small>{{ p.presentacion }}</small>{% endif %}
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+      <div class="empty" id="menu-vacio" role="status" hidden>
+        <strong>No encontramos ese plato</strong>
+        <p>Prueba con otra palabra, por ejemplo «tacacho» o «limonada».</p>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="container franja">
+    <div class="empty">
+      <strong>Estamos actualizando la carta</strong>
+      <p>Vuelve pronto o pregunta por nuestros platos en el local.</p>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if secciones %}
+<script>
+(function () {
+  const plano = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const secciones = Array.from(document.querySelectorAll('.menu-section'));
+  const enlaces = Array.from(document.querySelectorAll('.menu-index a'));
+  const indice = document.querySelector('.menu-index');
+  const campo = document.getElementById('menu-buscar');
+
+  campo.addEventListener('input', () => {
+    const q = plano(campo.value.trim());
+    let total = 0;
+    secciones.forEach((sec, i) => {
+      let n = 0;
+      sec.querySelectorAll('.menu-item').forEach((it) => {
+        it.hidden = q !== '' && !plano(it.dataset.buscar).includes(q);
+        if (!it.hidden) n++;
+      });
+      sec.hidden = n === 0;
+      enlaces[i].hidden = n === 0;
+      enlaces[i].querySelector('small').textContent = n;
+      total += n;
+    });
+    document.getElementById('menu-vacio').hidden = total > 0;
+  });
+
+  /* Marca en el índice la sección que se está leyendo */
+  let pendiente = false;
+  function marcar() {
+    pendiente = false;
+    const visibles = secciones.filter((s) => !s.hidden);
+    const actual = visibles.filter((s) => s.getBoundingClientRect().top < 220).pop() || visibles[0];
+    enlaces.forEach((a) => {
+      const es = !!actual && a.hash === '#' + actual.id;
+      if (es && a.getAttribute('aria-current') !== 'true') {
+        a.setAttribute('aria-current', 'true');
+        indice.scrollTo({ left: a.offsetLeft - 20 });
+      } else if (!es) a.removeAttribute('aria-current');
+    });
+  }
+  addEventListener('scroll', () => { if (!pendiente) { pendiente = true; requestAnimationFrame(marcar); } }, { passive: true });
+  marcar();
+})();
+</script>
+{% endif %}
+{% endblock %}
