@@ -54,10 +54,10 @@
 {% elif not reserva.abierta %}<div class="alert alert-info">{{ icon('lock') }}<span>El restaurante ya cerró las elecciones. Para un cambio de último momento, comunícate con ellos.</span></div>{% endif %}
 
 {% if organizador and puede_elegir %}
-<section class="compartir">
+<section class="invitar">
   <div><h2>Invita a tu grupo</h2><p>Diles que entren a esta misma web, toquen «Mi reserva» y escriban este código. Tú puedes corregir a cualquiera desde aquí.</p></div>
   <dl class="codigos"><div><dt>Código para tu grupo</dt><dd>{{ reserva.codigo }}</dd></div></dl>
-  <div class="compartir-botones">
+  <div class="invitar-botones">
     <a class="btn btn-accent" href="{{ mensajes.wa_grupo }}" target="_blank" rel="noopener">{{ icon('message') }} Compartir por WhatsApp</a>
     <button type="button" class="btn btn-on-dark" data-copiar="{{ mensajes.grupo }}">{{ icon('clipboard') }} <span>Copiar mensaje</span></button>
   </div>

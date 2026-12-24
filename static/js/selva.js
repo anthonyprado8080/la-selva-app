@@ -6,9 +6,17 @@
   const toggle = document.querySelector('.nav-toggle');
   const nav = document.getElementById('site-nav');
   if (toggle && nav) {
-    toggle.addEventListener('click', () => {
-      const abierto = nav.classList.toggle('is-open');
+    const abrirMenu = (abierto) => {
+      nav.classList.toggle('is-open', abierto);
       toggle.setAttribute('aria-expanded', String(abierto));
+      toggle.setAttribute('aria-label', abierto ? 'Cerrar menú' : 'Abrir menú');
+    };
+    toggle.addEventListener('click', () => abrirMenu(!nav.classList.contains('is-open')));
+    document.addEventListener('click', (e) => {
+      if (nav.classList.contains('is-open') && !e.target.closest('.site-header')) abrirMenu(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && nav.classList.contains('is-open')) { abrirMenu(false); toggle.focus(); }
     });
   }
 
@@ -82,6 +90,28 @@
     };
     dlgConfirm.showModal();
   }, true);
+
+  /* Fotos de platos: se achican antes de subir para que la carta cargue rápido en el celular */
+  document.querySelectorAll('input[type="file"][name="imagen"]').forEach((campo) => {
+    campo.addEventListener('change', async () => {
+      const foto = campo.files[0];
+      if (!foto || foto.size < 400 * 1024 || !window.createImageBitmap) return;
+      try {
+        const mapa = await createImageBitmap(foto);
+        const escala = Math.min(1, 1200 / Math.max(mapa.width, mapa.height));
+        const lienzo = document.createElement('canvas');
+        lienzo.width = Math.round(mapa.width * escala); lienzo.height = Math.round(mapa.height * escala);
+        const ctx = lienzo.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+        ctx.drawImage(mapa, 0, 0, lienzo.width, lienzo.height);
+        const chica = await new Promise((ok) => lienzo.toBlob(ok, 'image/jpeg', 0.85));
+        if (!chica || chica.size >= foto.size || campo.files[0] !== foto) return;
+        const datos = new DataTransfer();
+        datos.items.add(new File([chica], foto.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+        campo.files = datos.files;
+      } catch (err) { /* se sube la foto original */ }
+    });
+  });
 
   /* Copiar un texto: data-copiar="…" */
   document.addEventListener('click', async (e) => {

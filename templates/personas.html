@@ -27,17 +27,17 @@
 </div>
 <div class="sync-banner" id="sync-banner" role="status"><span>{{ icon('bell') }} {{ 'Hubo cambios en la mesa o en cocina.' if en_mesa else 'Alguien del grupo eligió o cambió sus platos.' }}</span><button type="button" class="btn btn-sm btn-accent" onclick="location.reload()">Ver cambios</button></div>
 {% if not en_mesa %}
-<section class="compartir">
+<section class="invitar">
   <div>
     <h2>Que cada uno elija desde su celular</h2>
     <p>Entran a tu web, tocan «Mi reserva» y escriben el código. Cada persona pone su nombre y elige.</p>
-    {% if solo_esta_pc %}<p class="compartir-aviso">{{ icon('alert') }} Esta es la copia de tu computadora. Para que el grupo pueda entrar, registra la reserva en tu web publicada.</p>{% endif %}
+    {% if solo_esta_pc %}<p class="invitar-aviso">{{ icon('alert') }} Esta es la copia de tu computadora. Para que el grupo pueda entrar, registra la reserva en tu web publicada.</p>{% endif %}
   </div>
   <dl class="codigos">
     <div><dt>Código del grupo</dt><dd>{{ reserva.codigo }}</dd></div>
     <div><dt>Código de {{ reserva.titular }}, que organiza</dt><dd>{{ reserva.codigo_organizador }}</dd></div>
   </dl>
-  <div class="compartir-botones">
+  <div class="invitar-botones">
     <a class="btn btn-accent" href="{{ mensajes.wa_organizador }}" target="_blank" rel="noopener">{{ icon('message') }} Enviar a quien organiza</a>
     <button type="button" class="btn btn-on-dark" data-copiar="{{ mensajes.grupo }}">{{ icon('clipboard') }} <span>Copiar mensaje para el grupo</span></button>
   </div>

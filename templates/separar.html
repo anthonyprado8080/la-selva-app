@@ -5,9 +5,8 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <span class="eyebrow">Mesa {{ origen.mesa_asignada.numero }}</span>
     <h1 class="page-title">Separar la cuenta de {{ origen.etiqueta_cuenta }}</h1>
-    <p class="page-desc">Elige qué productos pasan a otra persona. Lo que no muevas se queda en «{{ origen.etiqueta_cuenta }}».</p>
+    <p class="page-desc">Mesa {{ origen.mesa_asignada.numero }}. Elige qué productos pasan a otra persona. Lo que no muevas se queda en «{{ origen.etiqueta_cuenta }}».</p>
   </div>
   <a href="{{ volver }}" class="btn">{{ icon('arrow-left') }} Cancelar</a>
 </div>

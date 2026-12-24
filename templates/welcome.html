@@ -122,6 +122,22 @@
   </div>
 </section>
 
+<section class="franja" id="grupos">
+  <div class="container grupos">
+    <div>
+      <h2 class="titular">¿Vienen en grupo? Cada quien elige antes de llegar</h2>
+      <p class="bajada">Al reservar te damos un código. Compártelo: cada persona pone su nombre, elige sus platos y todo queda anotado para tu mesa.</p>
+    </div>
+    <form method="POST" action="{{ url_for('reservas.entrar') }}" class="codigo-form">
+      <input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+      <label class="label" for="codigo">¿Ya tienes tu código?</label>
+      <input type="text" id="codigo" name="codigo" class="input codigo-input" maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+      <button type="submit" class="btn btn-oscuro btn-lg btn-block">Elegir mis platos</button>
+      {% if negocio.whatsapp %}<p class="hint">¿Aún no reservas? <a href="https://wa.me/{{ negocio.whatsapp }}" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>.</p>{% endif %}
+    </form>
+  </div>
+</section>
+
 {% if secciones %}
 <section class="franja">
   <div class="container indice">

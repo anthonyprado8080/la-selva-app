@@ -85,7 +85,7 @@
         <div class="cobros-mesa-head">
           <div class="table-num" style="width:54px;height:54px;border-radius:12px;background:var(--selva-800);color:#fff;"><div><small>Mesa</small><strong style="font-size:1.2rem;color:var(--ambar-400);">{{ mesa.numero }}</strong></div></div>
           <div>
-            <h3>Mesa {{ mesa.numero }}</h3>
+            <h2>Mesa {{ mesa.numero }}</h2>
             <span class="muted small">{{ lista|length }} {{ 'cuenta' if lista|length == 1 else 'cuentas' }} por cobrar · {{ (lista|sum(attribute='total'))|soles }}</span>
           </div>
         </div>
