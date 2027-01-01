@@ -936,7 +936,7 @@ dialog.dish-sheet[open] { display: flex; }
 .bill-total small { display: block; font-size: .92rem; color: var(--tinta-500); font-weight: 700; }
 .bill-total strong { font-size: 1.35rem; font-weight: 700; color: var(--selva-800); font-variant-numeric: tabular-nums; }
 .bill-lines { padding: .5rem 1.15rem; }
-.bill-tools { display: flex; gap: .4rem; padding: 0 1.15rem .9rem; }
+.bill-tools { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 1.15rem .9rem; }
 .pay-form { padding: 1rem 1.15rem 1.15rem; background: var(--crema); border-top: 1px solid var(--linea); display: grid; gap: .85rem; }
 .cash-row { display: grid; grid-template-columns: 1fr auto; gap: .75rem; align-items: end; }
 .change-box { min-width: 120px; padding: .45rem .8rem; border-radius: var(--r-sm); background: #fff; border: 1px solid var(--linea); text-align: right; }

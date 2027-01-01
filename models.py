@@ -6,7 +6,8 @@ from extensions import db, obtener_hora_peru
 LARGO_NOMBRE_CUENTA = 40
 LARGO_OPERACION = 30
 CUENTA_SIN_NOMBRE = 'Cuenta general'
-FOTO_POR_DEFECTO = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80'
+FOTO_PENDIENTE = 'img/marca/foto-pendiente.svg'  # se muestra mientras el producto no tiene foto
+FOTO_GENERICA = 'photo-1546069901'  # imagen de internet que antes llevaban los productos sin foto
 
 # Roles del personal (el administrador tiene su propia cuenta).
 ROLES_PERSONAL = {
@@ -75,9 +76,13 @@ class Plato(db.Model):
     presentacion = db.Column(db.String(40), nullable=True)
     precio = db.Column(db.Float, nullable=False)
     categoria = db.Column(db.String(50), nullable=False)
-    imagen = db.Column(db.String(300), default=FOTO_POR_DEFECTO)
+    imagen = db.Column(db.String(300), nullable=True)  # None: la foto se pone después
     disponible = db.Column(db.Boolean, default=True)
     va_a_cocina = db.Column(db.Boolean, nullable=False, default=True)
+
+    @property
+    def sin_foto(self):
+        return not self.imagen or FOTO_GENERICA in self.imagen
 
     __table_args__ = (
         db.CheckConstraint('precio > 0', name='ck_plato_precio'),

@@ -159,6 +159,12 @@
                     </form>
                   </details>
                   {% if rol in ('admin', 'cajero') %}
+                    <form method="POST" action="{{ url_for('borrar_pedido', pedido_id=cuenta.id) }}"
+                          data-confirm="Se borrará todo el pedido de {{ cuenta.etiqueta_cuenta }} ({{ cuenta.total|soles }}) y no se puede deshacer. Quedará en el reporte de anulaciones con tu nombre."
+                          data-confirm-title="¿Borrar el pedido completo?" data-confirm-accept="Borrar pedido"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                      <input type="hidden" name="volver" value="mesero"><input type="hidden" name="total_mostrado" value="{{ '%.2f'|format(cuenta.total) }}">
+                      <button type="submit" class="btn btn-xs btn-danger">{{ icon('trash') }} Borrar pedido</button>
+                    </form>
                     <a href="{{ url_for('admin_dashboard', pedido=cuenta.id) }}#cobros" class="btn btn-xs btn-accent" style="margin-left:auto;">{{ icon('wallet') }} Cobrar</a>
                   {% endif %}
                 </div>

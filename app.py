@@ -27,7 +27,7 @@ from acceso import (INICIO_ROL, NOMBRES_ROL, PERMISOS, admin_activo, caja_requer
 from cuentas import (buscar_cuenta_por_nombre, cerrar_cambios, cuentas_abiertas, limpiar_nombre_cuenta, quitar_unidades,
                      recalcular_total, sumar_uno)
 from extensions import db, obtener_hora_peru
-from models import (CUENTA_SIN_NOMBRE, FOTO_POR_DEFECTO, LARGO_NOMBRE_CUENTA, LARGO_OPERACION, METODOS_PAGO,
+from models import (CUENTA_SIN_NOMBRE, FOTO_GENERICA, FOTO_PENDIENTE, LARGO_NOMBRE_CUENTA, LARGO_OPERACION, METODOS_PAGO,
                     ROLES_PERSONAL, Administrador, Anulacion, Categoria, CierreCaja, Comanda, DetallePedido, Mesa, Mesero, Pedido,
                     Plato, ReservaPlato, actualizar_esquema)
 from seguridad import (CAMPO_CSRF, cabeceras_seguras, cargar_secret_key, csrf_valido, generar_clave, limitador,
@@ -130,8 +130,8 @@ def inicial(texto):
 @app.template_filter('foto')
 def foto_url(imagen):
     """Ruta pública de la foto de un producto: enlace externo, foto de la carta o foto subida."""
-    if not imagen:
-        return FOTO_POR_DEFECTO
+    if not imagen or FOTO_GENERICA in imagen:
+        imagen = FOTO_PENDIENTE
     if imagen.startswith(('http://', 'https://')):
         return imagen
     if imagen.startswith('img/'):
@@ -564,6 +564,35 @@ def editar_detalle(detalle_id):
     return redirect(volver)
 
 
+@app.route('/admin/pedido/<int:pedido_id>/borrar', methods=['POST'])
+@caja_requerida
+def borrar_pedido(pedido_id):
+    """Borra una cuenta por cobrar con todos sus platos. Cada plato queda en el registro de anulaciones."""
+    volver = destino_panel()
+    pedido = db.session.get(Pedido, pedido_id)
+    if not pedido:
+        flash('Ese pedido ya no existe.', 'info')
+        return redirect(volver)
+    if pedido.estado != 'Pendiente':
+        flash(f'El ticket {pedido.id:06d} ya fue cobrado y no se puede borrar.', 'error')
+        return redirect(volver)
+    mostrado = leer_importe(request.form.get('total_mostrado'))
+    if mostrado is None or abs(mostrado - pedido.total) >= 0.01:
+        flash(f'El pedido cambió: ahora suma S/ {pedido.total:.2f}. Revísalo antes de borrarlo.', 'error')
+        return redirect(volver)
+
+    etiqueta, mesa = pedido.etiqueta_cuenta, pedido.mesa_asignada.numero
+    preparando = any(d.comanda and d.comanda.estado != 'Pendiente' and (not d.plato or d.plato.va_a_cocina)
+                     for d in pedido.detalles)
+    for detalle in list(pedido.detalles):
+        quitar_unidades(detalle, detalle.cantidad, motivo='Pedido completo borrado')
+    cerrar_cambios(pedido)
+    db.session.commit()
+    flash(f'Se borró todo el pedido de {etiqueta} (mesa {mesa}).'
+          + (' Avisa a cocina: ya lo había empezado.' if preparando else ''), 'success')
+    return redirect(volver)
+
+
 # ==========================================
 # 6. CAJA (cajero y administrador)
 # ==========================================
@@ -863,10 +892,10 @@ def agregar_plato():
         return volver_a('carta')
 
     db.session.add(Plato(nombre=nombre, descripcion=descripcion, presentacion=presentacion, precio=precio,
-                         categoria=categoria, imagen=nombre_imagen or FOTO_POR_DEFECTO,
+                         categoria=categoria, imagen=nombre_imagen,
                          va_a_cocina=request.form.get('va_a_cocina') == '1'))
     db.session.commit()
-    flash(f'{nombre} agregado a la carta.', 'success')
+    flash(f'{nombre} agregado a la carta.' + ('' if nombre_imagen else ' Puedes ponerle la foto cuando quieras.'), 'success')
     return volver_a('carta')
 
 

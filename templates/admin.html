@@ -11,7 +11,7 @@
   {% for c in cuentas[mesa.id] %}{% set ns.abiertas = ns.abiertas + 1 %}{% set ns.por_cobrar = ns.por_cobrar + c.total %}{% endfor %}
 {% endfor %}
 {% set metodos = [('Efectivo', 'c-efectivo', 'banknote'), ('Yape/Plin', 'c-yape', 'smartphone'), ('Tarjeta', 'c-tarjeta', 'credit-card'), ('Transferencia', 'c-transfer', 'swap')] %}
-{% set FOTO_RESPALDO = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80' %}
+{% set FOTO_RESPALDO = url_for('static', filename='img/marca/foto-pendiente.svg') %}
 
 <div class="page-head">
   <div>
@@ -120,6 +120,12 @@
               </div>
               <div class="bill-tools">
                 <a href="{{ url_for('separar_cuenta', pedido_id=cuenta.id, volver='admin') }}" class="btn btn-xs">{{ icon('scissors') }} Separar cuenta</a>
+                <form method="POST" action="{{ url_for('borrar_pedido', pedido_id=cuenta.id) }}"
+                      data-confirm="Se borrará todo el pedido de {{ cuenta.etiqueta_cuenta }} ({{ cuenta.total|soles }}) y no se puede deshacer. Quedará en el reporte de anulaciones con tu nombre."
+                      data-confirm-title="¿Borrar el pedido completo?" data-confirm-accept="Borrar pedido"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+                  <input type="hidden" name="volver" value="admin"><input type="hidden" name="total_mostrado" value="{{ '%.2f'|format(cuenta.total) }}">
+                  <button type="submit" class="btn btn-xs btn-danger">{{ icon('trash') }} Borrar pedido</button>
+                </form>
               </div>
 
               <form method="POST" action="{{ url_for('cobrar_pedido', pedido_id=cuenta.id) }}" class="pay-form" data-total="{{ '%.2f'|format(cuenta.total) }}"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
@@ -282,6 +288,8 @@
         {% set n = platos|selectattr('categoria', 'equalto', cat.nombre)|list|length %}
         {% if n %}<button type="button" class="chip" data-cat-filtro="{{ cat.nombre }}" aria-pressed="false">{{ cat.titulo }} <small>{{ n }}</small></button>{% endif %}
       {% endfor %}
+      {% set sin_foto = platos|selectattr('sin_foto')|list|length %}
+      {% if sin_foto %}<button type="button" class="chip" data-cat-filtro="sin-foto" aria-pressed="false">Sin foto <small>{{ sin_foto }}</small></button>{% endif %}
     </div>
     <div class="flex gap-1 wrap">
       <label class="input-icon"><span class="sr-only">Buscar producto</span>{{ icon('search') }}<input type="search" class="input input-sm" id="buscar-plato" placeholder="Buscar producto" style="padding-left:2.4rem;"></label>
@@ -298,7 +306,7 @@
           <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Estado</th><th class="t-right">Acciones</th></tr></thead>
           <tbody>
             {% for plato in platos|sort(attribute='nombre')|sort(attribute='categoria') %}
-              <tr class="{{ '' if plato.disponible else 'is-muted' }}" data-cat="{{ plato.categoria }}" data-search="{{ plato.nombre|lower }} {{ (plato.descripcion or '')|lower }}">
+              <tr class="{{ '' if plato.disponible else 'is-muted' }}" data-cat="{{ plato.categoria }}" data-sin-foto="{{ '1' if plato.sin_foto else '0' }}" data-search="{{ plato.nombre|lower }} {{ (plato.descripcion or '')|lower }}">
                 <td>
                   <div class="prod-cell">
                     <img class="prod-thumb" src="{{ plato.imagen|foto }}" alt="" loading="lazy" onerror="this.onerror=null;this.src='{{ FOTO_RESPALDO }}'">
@@ -320,6 +328,7 @@
                 <td>
                   {% if plato.disponible %}<span class="badge badge-ok"><span class="dot"></span> En carta</span>
                   {% else %}<span class="badge badge-err"><span class="dot"></span> Agotado</span>{% endif %}
+                  {% if plato.sin_foto %}<span class="badge badge-warn">Sin foto</span>{% endif %}
                 </td>
                 <td>
                   <div class="row-actions">
@@ -328,6 +337,8 @@
                         {{ icon('pause' if plato.disponible else 'play') }} {{ 'Agotar' if plato.disponible else 'Reponer' }}
                       </button>
                     </form>
+                    <button type="button" class="btn btn-xs {{ '' if plato.sin_foto else 'btn-icon' }}" title="{{ 'Poner foto' if plato.sin_foto else 'Cambiar foto' }}" aria-label="{{ 'Poner' if plato.sin_foto else 'Cambiar' }} foto de {{ plato.nombre }}"
+                            data-foto="{{ url_for('editar_plato', id=plato.id) }}" data-nombre="{{ plato.nombre }}">{{ icon('camera') }}{{ ' Poner foto' if plato.sin_foto }}</button>
                     <button type="button" class="btn btn-xs btn-icon" title="Editar" aria-label="Editar {{ plato.nombre }}"
                             data-editar-plato="{{ url_for('editar_plato', id=plato.id) }}" data-nombre="{{ plato.nombre }}" data-descripcion="{{ plato.descripcion or '' }}"
                             data-presentacion="{{ plato.presentacion or '' }}" data-cocina="{{ '1' if plato.va_a_cocina else '0' }}"
@@ -596,7 +607,7 @@
       <span class="hint">Desmarca lo que se entrega directo (gaseosas, agua, entradas).</span>
     </div>
     <div class="field span-all"><label class="label" for="{{ prefijo }}-desc">Descripción <span class="label-hint">(opcional)</span></label><textarea id="{{ prefijo }}-desc" name="descripcion" class="textarea" rows="2" maxlength="500" placeholder="Ingredientes o detalle que ayude al cliente a elegir"></textarea></div>
-    <div class="field span-all"><label class="label" for="{{ prefijo }}-foto">Foto <span class="label-hint">(opcional)</span></label><input type="file" id="{{ prefijo }}-foto" name="imagen" accept=".jpg,.jpeg,.png,.webp" class="input"><span class="hint">JPG, PNG o WEBP, de preferencia horizontal.</span></div>
+    <div class="field span-all"><label class="label" for="{{ prefijo }}-foto">Foto <span class="label-hint">(opcional, puedes ponerla después)</span></label><input type="file" id="{{ prefijo }}-foto" name="imagen" accept=".jpg,.jpeg,.png,.webp" class="input"><span class="hint">JPG, PNG o WEBP, de preferencia horizontal.</span></div>
   </div>
 {% endmacro %}
 
@@ -627,6 +638,8 @@
     </div>
   </form>
 </dialog>
+
+{% with volver_foto = 'admin' %}{% include "_dialogo_foto.html" %}{% endwith %}
 
 <dialog class="modal modal-wide" id="dlg-categorias" aria-labelledby="dlg-cat-title">
   <div class="modal-head">
@@ -731,7 +744,7 @@
   function filtrar() {
     const q = (buscar ? buscar.value : '').trim().toLowerCase();
     document.querySelectorAll('#tabla-platos tbody tr').forEach((tr) => {
-      tr.hidden = !((cat === 'all' || tr.dataset.cat === cat) && (!q || tr.dataset.search.includes(q)));
+      tr.hidden = !((cat === 'all' || (cat === 'sin-foto' ? tr.dataset.sinFoto === '1' : tr.dataset.cat === cat)) && (!q || tr.dataset.search.includes(q)));
     });
   }
   document.querySelectorAll('[data-cat-filtro]').forEach((chip) => chip.addEventListener('click', () => {

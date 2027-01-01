@@ -1,0 +1,33 @@
+{# Poner o cambiar la foto de un producto. Se abre con cualquier botón data-foto="ruta" data-nombre="…". #}
+{% from "_icons.html" import icon %}
+<dialog class="modal" id="dlg-foto" aria-labelledby="dlg-foto-title">
+  <form id="form-foto" method="POST" enctype="multipart/form-data"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+    <input type="hidden" name="volver" value="{{ volver_foto }}">
+    <div class="modal-head">
+      <div><h2 id="dlg-foto-title">Foto del producto</h2><p class="card-sub" id="dlg-foto-nombre"></p></div>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="Cerrar">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label class="label" for="foto-input">Imagen del producto</label>
+        <input type="file" id="foto-input" name="imagen" accept=".jpg,.jpeg,.png,.webp" class="input" required>
+        <span class="hint">JPG, PNG o WEBP. Se ve mejor en formato horizontal.</span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close-dialog>Cancelar</button>
+      <button type="submit" class="btn btn-primary">{{ icon('image') }} Guardar foto</button>
+    </div>
+  </form>
+</dialog>
+<script>
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-foto]');
+  if (!b) return;
+  const form = document.getElementById('form-foto');
+  form.reset();
+  form.action = b.dataset.foto;
+  document.getElementById('dlg-foto-nombre').textContent = b.dataset.nombre;
+  document.getElementById('dlg-foto').showModal();
+});
+</script>

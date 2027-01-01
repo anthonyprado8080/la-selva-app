@@ -5,7 +5,7 @@
 
 {% block content %}
 {% set es_personal = rol in ('mesero', 'cajero', 'admin') %}
-{% set FOTO_RESPALDO = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80' %}
+{% set FOTO_RESPALDO = url_for('static', filename='img/marca/foto-pendiente.svg') %}
 
 <section class="carta-hero">
   <div class="carta-hero-main">
@@ -297,26 +297,7 @@
 </div>
 
 {% if rol == 'admin' %}
-  <dialog class="modal" id="dlg-foto" aria-labelledby="dlg-foto-title">
-    <form id="form-foto" method="POST" enctype="multipart/form-data"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
-      <input type="hidden" name="volver" value="carta">
-      <div class="modal-head">
-        <div><h2 id="dlg-foto-title">Cambiar foto</h2><p class="card-sub" id="dlg-foto-nombre"></p></div>
-        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="Cerrar">{{ icon('x') }}</button>
-      </div>
-      <div class="modal-body">
-        <div class="field">
-          <label class="label" for="foto-input">Imagen del producto</label>
-          <input type="file" id="foto-input" name="imagen" accept=".jpg,.jpeg,.png,.webp" class="input" required>
-          <span class="hint">JPG, PNG o WEBP. Se ve mejor en formato horizontal.</span>
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="btn" data-close-dialog>Cancelar</button>
-        <button type="submit" class="btn btn-primary">{{ icon('image') }} Guardar foto</button>
-      </div>
-    </form>
-  </dialog>
+  {% with volver_foto = 'carta' %}{% include "_dialogo_foto.html" %}{% endwith %}
 {% endif %}
 {% endblock %}
 
@@ -531,16 +512,6 @@
     if (cant === 0) avisar(nombre + ' se quitó de tu pedido');
     else if (enPedido) avisar('Ahora llevas ' + cant + ' × ' + nombre);
     else avisar(cant + ' × ' + nombre + ' agregado a tu pedido');
-  });
-
-  /* Cambiar foto (solo administración) */
-  const dlgFoto = document.getElementById('dlg-foto');
-  if (dlgFoto) document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-foto]');
-    if (!b) return;
-    document.getElementById('form-foto').action = b.dataset.foto;
-    document.getElementById('dlg-foto-nombre').textContent = b.dataset.nombre;
-    dlgFoto.showModal();
   });
 })();
 </script>
