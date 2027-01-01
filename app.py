@@ -870,6 +870,15 @@ def _categoria_valida(nombre):
     return Categoria.query.filter_by(nombre=nombre).first() is not None
 
 
+def fijar_precio(plato, precio):
+    """Con precio 0 el producto queda oculto (nadie lo pide gratis); al ponerle precio, sale a la carta."""
+    if precio == 0:
+        plato.disponible = False
+    elif plato.precio == 0:
+        plato.disponible = True
+    plato.precio = precio
+
+
 @app.route('/admin/plato/agregar', methods=['POST'])
 @solo_admin
 def agregar_plato():
@@ -882,8 +891,8 @@ def agregar_plato():
     if not nombre or not _categoria_valida(categoria):
         flash('El nombre y la categoría del producto son obligatorios.', 'error')
         return volver_a('carta')
-    if precio is None or not 0 < precio < 10000:
-        flash('El precio debe ser un número mayor que 0.', 'error')
+    if precio is None or not 0 <= precio < 10000:
+        flash('El precio debe ser un número. Deja 0 si todavía no lo tienes.', 'error')
         return volver_a('carta')
 
     nombre_imagen, error_img = guardar_imagen_subida(request.files.get('imagen'))
@@ -892,10 +901,11 @@ def agregar_plato():
         return volver_a('carta')
 
     db.session.add(Plato(nombre=nombre, descripcion=descripcion, presentacion=presentacion, precio=precio,
-                         categoria=categoria, imagen=nombre_imagen,
+                         categoria=categoria, imagen=nombre_imagen, disponible=precio > 0,
                          va_a_cocina=request.form.get('va_a_cocina') == '1'))
     db.session.commit()
-    flash(f'{nombre} agregado a la carta.' + ('' if nombre_imagen else ' Puedes ponerle la foto cuando quieras.'), 'success')
+    flash(f'{nombre} agregado a la carta.' + ('' if precio else ' Los clientes lo verán cuando le pongas precio.')
+          + ('' if nombre_imagen else ' Puedes ponerle la foto cuando quieras.'), 'success')
     return volver_a('carta')
 
 
@@ -927,11 +937,11 @@ def editar_plato(id):
         plato.categoria = categoria
     if 'precio' in request.form:
         precio = leer_importe(request.form['precio'])
-        if precio is None or not 0 < precio < 10000:
+        if precio is None or not 0 <= precio < 10000:
             db.session.rollback()
-            flash('Error: El precio debe ser un número mayor que 0.', 'error')
+            flash('El precio debe ser un número. Deja 0 si todavía no lo tienes.', 'error')
             return redirect(destino)
-        plato.precio = precio
+        fijar_precio(plato, precio)
     if 'categoria' in request.form:  # el formulario completo de edición incluye la casilla de cocina
         plato.va_a_cocina = request.form.get('va_a_cocina') == '1'
 
@@ -955,10 +965,10 @@ def editar_precio_plato(id):
     nuevo_precio = request.form.get('nuevo_precio')
     if plato and nuevo_precio:
         precio = leer_importe(nuevo_precio)
-        if precio is None or not 0 < precio < 10000:
-            flash('Error: El precio debe ser un número mayor que 0.', 'error')
+        if precio is None or not 0 <= precio < 10000:
+            flash('El precio debe ser un número. Deja 0 si todavía no lo tienes.', 'error')
         else:
-            plato.precio = precio
+            fijar_precio(plato, precio)
             db.session.commit()
             flash(f'Precio de {plato.nombre} actualizado a S/ {plato.precio:.2f}', 'success')
     return volver_a('carta')
@@ -968,7 +978,9 @@ def editar_precio_plato(id):
 @solo_admin
 def toggle_plato(id):
     plato = db.session.get(Plato, id)
-    if plato:
+    if plato and plato.precio == 0:
+        flash(f'Ponle precio a {plato.nombre} para mostrarlo en la carta.', 'error')
+    elif plato:
         plato.disponible = not plato.disponible
         db.session.commit()
     return volver_a('carta')

@@ -74,7 +74,7 @@ class Plato(db.Model):
     nombre = db.Column(db.String(100), nullable=False)
     descripcion = db.Column(db.Text, nullable=True)
     presentacion = db.Column(db.String(40), nullable=True)
-    precio = db.Column(db.Float, nullable=False)
+    precio = db.Column(db.Float, nullable=False)  # 0: precio pendiente, no se ofrece a los clientes
     categoria = db.Column(db.String(50), nullable=False)
     imagen = db.Column(db.String(300), nullable=True)  # None: la foto se pone después
     disponible = db.Column(db.Boolean, default=True)
@@ -85,7 +85,7 @@ class Plato(db.Model):
         return not self.imagen or FOTO_GENERICA in self.imagen
 
     __table_args__ = (
-        db.CheckConstraint('precio > 0', name='ck_plato_precio'),
+        db.CheckConstraint('precio >= 0', name='ck_plato_precio'),
     )
 
 

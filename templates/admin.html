@@ -320,13 +320,14 @@
                 <td>
                   <form method="POST" action="{{ url_for('editar_precio_plato', id=plato.id) }}" class="price-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
                     <label class="input-prefix"><span>S/</span>
-                      <input type="number" step="0.10" min="0.10" name="nuevo_precio" value="{{ '%.2f'|format(plato.precio) }}" class="input input-sm" aria-label="Precio de {{ plato.nombre }}" required>
+                      <input type="number" step="0.10" min="0" name="nuevo_precio" value="{{ '%.2f'|format(plato.precio) }}" class="input input-sm" aria-label="Precio de {{ plato.nombre }}" required>
                     </label>
                     <button type="submit" class="btn btn-sm btn-icon" title="Guardar precio" aria-label="Guardar precio de {{ plato.nombre }}">{{ icon('check') }}</button>
                   </form>
                 </td>
                 <td>
-                  {% if plato.disponible %}<span class="badge badge-ok"><span class="dot"></span> En carta</span>
+                  {% if plato.precio == 0 %}<span class="badge badge-warn">Falta precio</span>
+                  {% elif plato.disponible %}<span class="badge badge-ok"><span class="dot"></span> En carta</span>
                   {% else %}<span class="badge badge-err"><span class="dot"></span> Agotado</span>{% endif %}
                   {% if plato.sin_foto %}<span class="badge badge-warn">Sin foto</span>{% endif %}
                 </td>
@@ -600,7 +601,7 @@
     <div class="field"><label class="label" for="{{ prefijo }}-cat">Categoría</label>
       <select id="{{ prefijo }}-cat" name="categoria" class="select" required>{% for cat in categorias %}<option value="{{ cat.nombre }}">{{ cat.titulo }}{{ ' (oculta)' if not cat.activa }}</option>{% endfor %}</select>
     </div>
-    <div class="field"><label class="label" for="{{ prefijo }}-precio">Precio</label><div class="input-prefix"><span>S/</span><input type="number" id="{{ prefijo }}-precio" step="0.10" min="0.10" name="precio" class="input" placeholder="0.00" required></div></div>
+    <div class="field"><label class="label" for="{{ prefijo }}-precio">Precio</label><div class="input-prefix"><span>S/</span><input type="number" id="{{ prefijo }}-precio" step="0.10" min="0" name="precio" class="input" placeholder="0.00" required></div><span class="hint">Con 0 queda oculto a los clientes hasta que le pongas precio.</span></div>
     <div class="field"><label class="label" for="{{ prefijo }}-pres">Presentación <span class="label-hint">(opcional)</span></label><input type="text" id="{{ prefijo }}-pres" name="presentacion" maxlength="40" class="input" placeholder="Ej. 1 litro, para 2 personas"></div>
     <div class="field"><span class="label">Preparación</span>
       <label class="check"><input type="checkbox" name="va_a_cocina" value="1" checked> Pasa por cocina</label>
