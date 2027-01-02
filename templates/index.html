@@ -75,7 +75,7 @@
                   <span class="dish-price">{{ plato.precio|soles }}</span>
                   <div class="qty is-empty" data-qty>
                     <button type="button" class="qty-btn qty-minus" data-step="-1" aria-label="Quitar un {{ plato.nombre }}">{{ icon('minus') }}</button>
-                    <input type="number" class="qty-val" name="plato_{{ plato.id }}" value="0" min="0" max="99" readonly tabindex="-1"
+                    <input type="text" inputmode="numeric" maxlength="6" class="qty-val" name="plato_{{ plato.id }}" value="0" autocomplete="off"
                            aria-label="Cantidad de {{ plato.nombre }}" data-id="{{ plato.id }}" data-nombre="{{ plato.nombre }}" data-precio="{{ plato.precio }}">
                     <button type="button" class="qty-btn qty-plus" data-step="1" aria-label="Agregar {{ plato.nombre }}">{{ icon('plus') }}<span class="qty-add">Agregar</span></button>
                   </div>
@@ -121,8 +121,6 @@
           <div class="order-empty">{{ icon('utensils') }}Toca <strong>+</strong> en cualquier plato para empezar tu pedido.</div>
         </div>
 
-        <div class="order-total"><span>Total del pedido</span><strong id="order-total">S/ 0.00</strong></div>
-
         <fieldset class="field" style="border:0; padding:0; margin:0;">
           <legend class="label" style="margin-bottom:.5rem;">¿A nombre de quién?</legend>
           <div class="choice-list">
@@ -157,10 +155,14 @@
           <input type="text" id="observacion" name="observacion" form="order-form" maxlength="200" class="input" placeholder="Ej. sin ají, la limonada con poca azúcar" autocomplete="off">
         </div>
 
-        <button type="submit" form="order-form" id="btn-enviar" class="btn btn-primary btn-lg btn-block mt-3" disabled>
-          {{ icon('send') }} <span id="btn-enviar-text">Enviar a cocina</span>
-        </button>
         <p class="order-legal">{{ icon('info') }}<span>El pedido se suma a la cuenta elegida. {% if not es_personal %}Pagas al final, en caja.{% endif %}</span></p>
+
+        <div class="order-send">
+          <div class="order-total"><span>Total del pedido</span><strong id="order-total">S/ 0.00</strong></div>
+          <button type="submit" form="order-form" id="btn-enviar" class="btn btn-primary btn-lg btn-block" disabled>
+            {{ icon('send') }} <span id="btn-enviar-text">Enviar a cocina</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -281,7 +283,7 @@
   <div class="sheet-foot">
     <div class="qty qty-lg" aria-label="Cantidad">
       <button type="button" class="qty-btn" id="sheet-menos" aria-label="Quitar uno">{{ icon('minus') }}</button>
-      <output class="qty-val" id="sheet-cant" aria-live="polite">1</output>
+      <input type="text" inputmode="numeric" maxlength="6" class="qty-val" id="sheet-cant" value="1" autocomplete="off" aria-label="Cantidad">
       <button type="button" class="qty-btn" id="sheet-mas" aria-label="Agregar uno">{{ icon('plus') }}</button>
     </div>
     <button type="button" class="btn btn-primary btn-lg" id="sheet-agregar">{{ icon('bag') }} <span>Agregar · S/ 0.00</span></button>
@@ -312,8 +314,9 @@
   const escapar = (t) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function fijar(input, valor) {
-    valor = Math.max(0, Math.min(99, valor));
+    valor = Math.max(0, valor);
     input.value = valor;
+    Selva.ancho(input);
     const qty = input.closest('[data-qty]');
     qty.classList.toggle('is-empty', valor === 0);
     const dish = input.closest('.dish');
@@ -327,6 +330,12 @@
     if (!btn) return;
     const input = btn.closest('[data-qty]').querySelector('.qty-val');
     fijar(input, parseInt(input.value || '0', 10) + parseInt(btn.dataset.step, 10));
+  });
+  /* También se puede escribir la cantidad; al vaciarla mientras se escribe, el campo no desaparece. */
+  form.addEventListener('input', (e) => { if (e.target.matches('.qty-val')) actualizar(); });
+  form.addEventListener('change', (e) => { if (e.target.matches('.qty-val')) fijar(e.target, Selva.entero(e.target.value)); });
+  lineas.addEventListener('change', (e) => {
+    if (e.target.matches('.qty-val')) fijar(form.querySelector('.qty-val[data-id="' + e.target.dataset.id + '"]'), Selva.entero(e.target.value));
   });
 
   lineas.addEventListener('click', (e) => {
@@ -344,11 +353,11 @@
       const precio = parseFloat(inp.dataset.precio);
       items += q; total += q * precio;
       html += '<div class="order-line"><div><strong>' + escapar(inp.dataset.nombre) + '</strong><br><small>' + soles(precio) + ' c/u</small></div>'
-        + '<span class="num">' + soles(q * precio) + '</span>'
-        + '<div class="qty qty-light" style="grid-column:1/-1;justify-self:start">'
+        + '<div class="qty qty-light">'
         + '<button type="button" class="qty-btn" data-line-step="-1" data-id="' + inp.dataset.id + '" aria-label="Quitar uno">−</button>'
-        + '<span class="qty-val" style="display:inline-block">' + q + '</span>'
-        + '<button type="button" class="qty-btn" data-line-step="1" data-id="' + inp.dataset.id + '" aria-label="Agregar uno">+</button></div></div>';
+        + '<input type="text" inputmode="numeric" maxlength="6" class="qty-val" style="--cifras:' + String(q).length + '" data-id="' + inp.dataset.id + '" value="' + q + '" autocomplete="off" aria-label="Cantidad de ' + escapar(inp.dataset.nombre) + '">'
+        + '<button type="button" class="qty-btn" data-line-step="1" data-id="' + inp.dataset.id + '" aria-label="Agregar uno">+</button></div>'
+        + '<span class="num">' + soles(q * precio) + '</span></div>';
     });
     lineas.innerHTML = items ? html : vacio;
     document.getElementById('order-total').textContent = soles(total);
@@ -368,6 +377,15 @@
     document.getElementById('nombre-cuenta-box').hidden = r.value !== 'nueva' || !r.checked;
     if (r.value === 'nueva' && r.checked) document.getElementById('nombre-cuenta').focus();
   }));
+
+  /* En computadora la columna termina donde termina la pantalla: «Enviar a cocina» siempre queda a la vista */
+  const columna = document.querySelector('.order-col');
+  let pendiente = false;
+  const ajustarColumna = () => { pendiente = false; columna.style.setProperty('--arriba', Math.max(0, columna.getBoundingClientRect().top) + 'px'); };
+  const pedirAjuste = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(ajustarColumna); } };
+  addEventListener('scroll', pedirAjuste, { passive: true });
+  addEventListener('resize', pedirAjuste);
+  ajustarColumna();
 
   /* Evitar doble envío */
   form.addEventListener('submit', () => {
@@ -427,12 +445,13 @@
     ? { filtro: (p) => p.dataset.bebida !== 'true', titulo: 'Va muy bien con' }
     : { filtro: (p) => p.dataset.bebida === 'true', titulo: 'Acompáñalo con una bebida' };
   let actual = null, cant = 1, enPedido = 0;
+  const cuantos = document.getElementById('sheet-cant');
 
-  function pintarFicha() {
+  function pintarFicha(escribiendo) {
     const precio = parseFloat(actual.dataset.precio);
-    document.getElementById('sheet-cant').textContent = cant;
+    if (!escribiendo) cuantos.value = cant;
+    Selva.ancho(cuantos);
     document.getElementById('sheet-menos').disabled = cant <= (enPedido ? 0 : 1);
-    document.getElementById('sheet-mas').disabled = cant >= 99;
     const btn = document.getElementById('sheet-agregar');
     const texto = btn.querySelector('span');
     btn.classList.toggle('btn-danger', enPedido > 0 && cant === 0);
@@ -504,7 +523,9 @@
     if (disparador) abrirFicha(disparador.closest('.dish'));
   });
   document.getElementById('sheet-menos').addEventListener('click', () => { cant = Math.max(enPedido ? 0 : 1, cant - 1); pintarFicha(); });
-  document.getElementById('sheet-mas').addEventListener('click', () => { cant = Math.min(99, cant + 1); pintarFicha(); });
+  document.getElementById('sheet-mas').addEventListener('click', () => { cant += 1; pintarFicha(); });
+  cuantos.addEventListener('input', () => { cant = Math.max(enPedido ? 0 : 1, Selva.entero(cuantos.value)); pintarFicha(true); });
+  cuantos.addEventListener('blur', () => pintarFicha());
   document.getElementById('sheet-agregar').addEventListener('click', () => {
     fijar(inputDe(actual.dataset.id), cant);
     sheet.close();

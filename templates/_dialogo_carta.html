@@ -17,7 +17,7 @@
             <div class="carta-fila" data-nombre="{{ x.nombre }}">
               <img src="{{ x.imagen|foto }}" alt="" loading="lazy" width="52" height="52">
               <span class="carta-nombre"><strong>{{ x.nombre }}</strong><small>{{ x.precio|soles }}</small></span>
-              <span class="qty qty-light" data-varios><button type="button" class="qty-btn" data-paso="-1" aria-label="Uno menos de {{ x.nombre }}">{{ icon('minus') }}</button><input type="number" class="qty-val" name="plato_{{ x.id }}" value="0" min="0" max="99" readonly tabindex="-1" aria-label="Cantidad de {{ x.nombre }}"><button type="button" class="qty-btn" data-paso="1" aria-label="Uno más de {{ x.nombre }}">{{ icon('plus') }}</button></span>
+              <span class="qty qty-light" data-varios><button type="button" class="qty-btn" data-paso="-1" aria-label="Uno menos de {{ x.nombre }}">{{ icon('minus') }}</button><input type="text" inputmode="numeric" maxlength="6" class="qty-val" name="plato_{{ x.id }}" value="0" autocomplete="off" aria-label="Cantidad de {{ x.nombre }}"><button type="button" class="qty-btn" data-paso="1" aria-label="Uno más de {{ x.nombre }}">{{ icon('plus') }}</button></span>
               <label class="carta-elegir" data-uno><input type="radio" name="plato_id" value="{{ x.id }}" aria-label="{{ x.nombre }}"></label>
             </div>
           {% endfor %}

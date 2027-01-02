@@ -9,8 +9,9 @@
   let modo = '';
 
   function actualizar() {
-    const n = cantidades.reduce((s, i) => s + Number(i.value), 0);
-    filas.forEach((f) => f.classList.toggle('is-elegida', Number(f.querySelector('.qty-val').value) > 0 || f.querySelector('[type=radio]').checked));
+    const n = cantidades.reduce((s, i) => s + Selva.entero(i.value), 0);
+    cantidades.forEach(Selva.ancho);
+    filas.forEach((f) => f.classList.toggle('is-elegida', Selva.entero(f.querySelector('.qty-val').value) > 0 || f.querySelector('[type=radio]').checked));
     if (modo === 'cambiar') {
       enviar.textContent = 'Cambiar plato';
       enviar.disabled = !form.querySelector('[name=plato_id]:checked');
@@ -54,13 +55,14 @@
     const paso = e.target.closest('[data-paso]');
     if (paso) {
       const i = paso.parentElement.querySelector('.qty-val');
-      i.value = Math.max(0, Math.min(99, Number(i.value) + Number(paso.dataset.paso)));
+      i.value = Math.max(0, Selva.entero(i.value) + Number(paso.dataset.paso));
       actualizar();
     }
     const fila = e.target.closest('.carta-fila');
     if (fila && modo === 'cambiar') { fila.querySelector('[type=radio]').checked = true; actualizar(); }
   });
   form.addEventListener('change', actualizar);
+  form.addEventListener('input', (e) => { if (e.target.matches('.qty-val')) actualizar(); });
   buscar.addEventListener('input', filtrar);
   form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.preventDefault(); });
   form.addEventListener('submit', () => { enviar.disabled = true; });

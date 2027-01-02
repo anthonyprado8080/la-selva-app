@@ -32,7 +32,7 @@
           </div>
           <div class="qty qty-light" aria-label="Unidades a mover de {{ d.plato.nombre if d.plato else 'producto' }}">
             <button type="button" class="qty-btn" data-ajuste="-1" aria-label="Mover una menos">{{ icon('minus') }}</button>
-            <input type="number" class="qty-val mover" name="mover_{{ d.id }}" value="0" min="0" max="{{ d.cantidad }}" readonly tabindex="-1" data-precio="{{ d.precio_unitario }}">
+            <input type="text" inputmode="numeric" maxlength="6" class="qty-val mover" name="mover_{{ d.id }}" value="0" data-tope="{{ d.cantidad }}" autocomplete="off" data-precio="{{ d.precio_unitario }}" aria-label="Unidades a mover de {{ d.plato.nombre if d.plato else 'producto' }}">
             <button type="button" class="qty-btn" data-ajuste="1" aria-label="Mover una más">{{ icon('plus') }}</button>
           </div>
           <button type="button" class="btn btn-xs btn-ghost" data-todo>Todo</button>
@@ -94,24 +94,28 @@
   const inputs = Array.from(document.querySelectorAll('.mover'));
   const soles = (n) => 'S/ ' + n.toFixed(2);
 
+  const tope = (inp) => parseInt(inp.dataset.tope, 10);
+
   function fijar(inp, v) {
-    inp.value = Math.max(0, Math.min(parseInt(inp.max, 10), v));
+    inp.value = Math.max(0, Math.min(tope(inp), v));
+    Selva.ancho(inp);
     inp.closest('[data-line]').classList.toggle('is-moving', inp.value > 0);
     recalcular();
   }
   document.querySelectorAll('[data-line]').forEach((linea) => {
     const inp = linea.querySelector('.mover');
     linea.querySelectorAll('[data-ajuste]').forEach((b) => b.addEventListener('click', () => fijar(inp, parseInt(inp.value, 10) + parseInt(b.dataset.ajuste, 10))));
-    linea.querySelector('[data-todo]').addEventListener('click', () => fijar(inp, parseInt(inp.max, 10)));
+    linea.querySelector('[data-todo]').addEventListener('click', () => fijar(inp, tope(inp)));
+    inp.addEventListener('change', () => fijar(inp, Selva.entero(inp.value)));
   });
-  document.getElementById('mover-todo').addEventListener('click', () => inputs.forEach((i) => fijar(i, parseInt(i.max, 10))));
+  document.getElementById('mover-todo').addEventListener('click', () => inputs.forEach((i) => fijar(i, tope(i))));
 
   function recalcular() {
     let unidades = 0, monto = 0, todo = true;
     inputs.forEach((i) => {
       const v = parseInt(i.value, 10);
       unidades += v; monto += v * parseFloat(i.dataset.precio);
-      if (v < parseInt(i.max, 10)) todo = false;
+      if (v < tope(i)) todo = false;
     });
     document.getElementById('sum-unidades').textContent = unidades;
     document.getElementById('sum-monto').textContent = soles(monto);

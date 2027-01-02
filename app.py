@@ -24,7 +24,7 @@ import sitio
 from acceso import (INICIO_ROL, NOMBRES_ROL, PERMISOS, admin_activo, caja_requerida, cerrar_sesion_admin,
                     cerrar_sesion_personal, iniciar_sesion_admin, iniciar_sesion_personal, mesero_actual,
                     nombre_usuario_actual, personal_actual, personal_requerido, rol_actual, solo_admin)
-from cuentas import (buscar_cuenta_por_nombre, cerrar_cambios, cuentas_abiertas, limpiar_nombre_cuenta, quitar_unidades,
+from cuentas import (NUMERO_ABSURDO, buscar_cuenta_por_nombre, cerrar_cambios, cuentas_abiertas, leer_cantidad, limpiar_nombre_cuenta, quitar_unidades,
                      recalcular_total, sumar_uno)
 from extensions import db, obtener_hora_peru
 from models import (CUENTA_SIN_NOMBRE, FOTO_GENERICA, FOTO_PENDIENTE, LARGO_NOMBRE_CUENTA, LARGO_OPERACION, METODOS_PAGO,
@@ -93,6 +93,16 @@ def proteger_formularios():
     if not csrf_valido():
         flash('La página había expirado. Vuelve a intentarlo.', 'error')
         return redirect(pagina_anterior_segura(url_for('home')))
+
+
+@app.url_defaults
+def version_de_estaticos(endpoint, valores):
+    """Estilos y scripts llevan su fecha en la dirección: al publicar un cambio, ningún celular usa el archivo viejo."""
+    if endpoint == 'static' and valores.get('filename', '').endswith(('.css', '.js')):
+        try:
+            valores['v'] = int(os.path.getmtime(os.path.join(app.static_folder, valores['filename'])))
+        except OSError:
+            pass
 
 
 app.after_request(cabeceras_seguras)
@@ -275,12 +285,11 @@ def enviar_pedido():
     for clave, valor in request.form.items():
         if not clave.startswith('plato_'):
             continue
-        try:
-            id_plato = int(clave.split('_', 1)[1])
-            cantidad = int(valor or 0)
-        except ValueError:
-            continue
-        if not 0 < cantidad <= 99:
+        id_plato, cantidad = leer_cantidad(clave.split('_', 1)[1]), leer_cantidad(valor)
+        if cantidad is None:
+            flash('Una de las cantidades no es un número válido. Revisa tu pedido y envíalo otra vez.', 'error')
+            return redirect(url_for('ver_carta'))
+        if not cantidad or not id_plato:
             continue
         plato_db = db.session.get(Plato, id_plato)
         if plato_db and plato_db.disponible:
@@ -790,8 +799,8 @@ def limpiar_caja():
 # ==========================================
 def _leer_datos_mesa(mesa):
     capacidad = request.form.get('capacidad', type=int)
-    if capacidad is None or not 1 <= capacidad <= 40:
-        return 'La capacidad debe ser entre 1 y 40 personas.'
+    if capacidad is None or not 1 <= capacidad < NUMERO_ABSURDO:
+        return 'Escribe para cuántas personas es la mesa (1 o más).'
     mesa.capacidad = capacidad
     mesa.ubicacion = ' '.join(request.form.get('ubicacion', '').split())[:50] or 'Salón'
     return None
@@ -802,8 +811,8 @@ def _leer_datos_mesa(mesa):
 def agregar_mesa():
     numero = request.form.get('numero', type=int)
     password_personalizada = request.form.get('password', '').strip()
-    if numero is None or not 0 < numero < 1000:
-        flash('El número de mesa debe ser un entero entre 1 y 999.', 'error')
+    if numero is None or not 0 < numero < NUMERO_ABSURDO:
+        flash('El número de mesa debe ser un entero mayor que 0.', 'error')
         return volver_a('mesas')
     if (error := validar_clave(password_personalizada, 'mesa')):
         flash(f'Clave de la mesa no válida: {error}', 'error')

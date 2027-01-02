@@ -9,6 +9,15 @@ from models import LARGO_NOMBRE_CUENTA, Anulacion, DetallePedido, Pedido
 import cocina
 
 LARGO_NOTA = 80
+NUMERO_ABSURDO = 1_000_000  # no es un tope de pedidos: un número así es un error al escribir y rompería la base
+
+
+def leer_cantidad(valor):
+    """Unidades pedidas, sin tope: 1, 100 o 5000. Vacío es 0; None si no es un número válido."""
+    valor = (valor or '').strip() or '0'
+    if not (valor.isascii() and valor.isdigit()) or len(valor) > 15:
+        return None
+    return int(valor) if int(valor) < NUMERO_ABSURDO else None
 
 
 def recalcular_total(pedido):

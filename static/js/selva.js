@@ -2,6 +2,23 @@
 (function () {
   'use strict';
 
+  /* Cantidades: se suben de uno en uno o se escriben. Sin tope de pedido. */
+  const entero = (texto) => parseInt(String(texto).replace(/\D/g, '').slice(0, 6), 10) || 0;
+  const ancho = (input) => input.style.setProperty('--cifras', input.value.length || 1);
+  window.Selva = { entero, ancho };
+  const esCantidad = (e) => e.target instanceof HTMLInputElement && e.target.classList.contains('qty-val');
+  document.addEventListener('focusin', (e) => { if (esCantidad(e)) requestAnimationFrame(() => e.target.select()); });
+  document.addEventListener('input', (e) => {
+    if (!esCantidad(e)) return;
+    const limpio = e.target.value.replace(/\D/g, '');
+    if (limpio !== e.target.value) e.target.value = limpio;
+    ancho(e.target);
+  }, true);
+  document.addEventListener('change', (e) => { if (esCantidad(e)) e.target.value = entero(e.target.value); }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && esCantidad(e)) { e.preventDefault(); e.target.blur(); }  // Enter confirma el número, no envía el pedido
+  });
+
   /* Menú del encabezado en pantallas pequeñas */
   const toggle = document.querySelector('.nav-toggle');
   const nav = document.getElementById('site-nav');

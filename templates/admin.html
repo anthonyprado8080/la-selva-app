@@ -378,12 +378,13 @@
     </div>
     <div class="card-body">
       <form method="POST" action="{{ url_for('agregar_mesa') }}" class="form-row"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
-        <div class="field"><label class="label" for="nueva-mesa">N° de mesa</label><input type="number" id="nueva-mesa" min="1" max="999" name="numero" class="input" required></div>
-        <div class="field"><label class="label" for="nueva-cap">Personas</label><input type="number" id="nueva-cap" min="1" max="40" name="capacidad" value="4" class="input" required></div>
+        <div class="field"><label class="label" for="nueva-mesa">N° de mesa</label><input type="number" id="nueva-mesa" min="1" name="numero" class="input" required></div>
+        <div class="field"><label class="label" for="nueva-cap">Personas</label><input type="number" id="nueva-cap" min="1" name="capacidad" value="4" class="input" required aria-describedby="nota-cap"></div>
         <div class="field"><label class="label" for="nueva-ubic">Ubicación</label><input type="text" id="nueva-ubic" name="ubicacion" maxlength="50" class="input" placeholder="Salón, terraza, piscina…" list="ubicaciones"></div>
         <div class="field"><label class="label" for="clave-mesa">Clave para clientes</label><input type="text" id="clave-mesa" name="password" minlength="4" maxlength="6" placeholder="De 4 a 6 letras o números" title="De 4 a 6 letras o números" class="input" autocomplete="off" required></div>
         <button type="submit" class="btn btn-primary">{{ icon('plus') }} Crear mesa</button>
       </form>
+      <p class="hint mt-1" id="nota-cap">«Personas» es solo para orientarte al sentar a la gente: no limita cuánto puede pedir la mesa.</p>
       <datalist id="ubicaciones"><option value="Salón"><option value="Terraza"><option value="Jardín"><option value="Zona de piscina"></datalist>
     </div>
     <div class="table-wrap">
@@ -396,7 +397,7 @@
               <td><strong>Mesa {{ mesa.numero }}</strong></td>
               <td>
                 <form method="POST" action="{{ url_for('editar_mesa', id=mesa.id) }}" class="price-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
-                  <input type="number" name="capacidad" min="1" max="40" value="{{ mesa.capacidad }}" class="input input-sm" style="width:72px" aria-label="Personas de la mesa {{ mesa.numero }}">
+                  <input type="number" name="capacidad" min="1" value="{{ mesa.capacidad }}" class="input input-sm" style="width:72px" aria-label="Personas de la mesa {{ mesa.numero }}">
                   <input type="text" name="ubicacion" maxlength="50" value="{{ mesa.ubicacion }}" class="input input-sm" style="width:140px" list="ubicaciones" aria-label="Ubicación de la mesa {{ mesa.numero }}">
                   <button type="submit" class="btn btn-sm btn-icon" title="Guardar" aria-label="Guardar mesa {{ mesa.numero }}">{{ icon('check') }}</button>
                 </form>

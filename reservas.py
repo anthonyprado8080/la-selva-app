@@ -24,8 +24,6 @@ from seguridad import limitador
 
 bp = Blueprint('reservas', __name__)
 
-MAX_PERSONAS = 100
-MAX_UNIDADES_INVITADO = 20  # tope por persona cuando elige el propio grupo
 DIAS_COOKIE = 90
 LETRAS_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'  # sin 0/O ni 1/I/L: se dictan por teléfono
 LARGO_CODIGO = 6
@@ -88,10 +86,13 @@ def _leer_platos():
     nota = cuentas.limpiar_nota(request.form.get('nota'))
     elegidos = []
     for clave, valor in request.form.items():
-        if clave.startswith('plato_') and clave[6:].isdecimal() and valor.isdecimal() and 0 < int(valor) <= 99:
-            plato = db.session.get(Plato, int(clave[6:]))
+        if not clave.startswith('plato_'):
+            continue
+        id_plato, cantidad = cuentas.leer_cantidad(clave[6:]), cuentas.leer_cantidad(valor)
+        if id_plato and cantidad:
+            plato = db.session.get(Plato, id_plato)
             if plato and plato.disponible:
-                elegidos.append((plato, int(valor), nota))
+                elegidos.append((plato, cantidad, nota))
     return elegidos
 
 
@@ -130,7 +131,7 @@ def nueva():
     vistos = {organizador.casefold()}
     for linea in request.form.get('personas', '').replace(',', '\n').splitlines():
         nombre = cuentas.limpiar_nombre_cuenta(linea)
-        if nombre and nombre.casefold() not in vistos and len(vistos) < MAX_PERSONAS:
+        if nombre and nombre.casefold() not in vistos:
             vistos.add(nombre.casefold())
             reserva.personas.append(ReservaPersona(nombre=nombre))
     db.session.add(reserva)
@@ -298,13 +299,13 @@ def _aplicar(reserva):
             error = f'{repetida.nombre} ya está en la reserva. Agrega un apellido para distinguirlos.'
         elif accion == 'renombrar' and persona:
             persona.nombre = nombre
-        elif accion == 'persona' and len(reserva.personas) < MAX_PERSONAS:
+        elif accion == 'persona':
             persona = ReservaPersona(nombre=nombre)
             reserva.personas.append(persona)
             _sumar_a_reserva(persona, _leer_platos())
             listo = f'{nombre} ya está en la reserva.'
         else:
-            error = f'La reserva admite hasta {MAX_PERSONAS} personas.'
+            error = 'Esa persona ya no está en la reserva.'
     elif accion == 'agregar' and persona:
         platos = _leer_platos()
         if platos:
@@ -321,7 +322,7 @@ def _aplicar(reserva):
     else:
         persona = linea.persona
         if accion == 'sumar':
-            linea.cantidad = min(99, linea.cantidad + 1)
+            linea.cantidad += 1
         elif accion == 'restar' and linea.cantidad > 1:
             linea.cantidad -= 1
         elif accion in ('restar', 'eliminar'):
@@ -346,7 +347,7 @@ def _sumar_a_reserva(persona, platos):
     for plato, cantidad, nota in platos:
         igual = next((x for x in persona.platos if x.plato_id == plato.id and x.nota == nota), None)
         if igual:
-            igual.cantidad = min(99, igual.cantidad + cantidad)
+            igual.cantidad += cantidad
         else:
             persona.platos.append(ReservaPlato(plato_id=plato.id, plato=plato, cantidad=cantidad, nota=nota))
 
@@ -460,8 +461,6 @@ def grupo_editar(codigo):
             return redirect(volver)
 
     persona, error, listo = _aplicar(reserva)
-    if not error and persona is not None and sum(x.cantidad for x in persona.platos) > MAX_UNIDADES_INVITADO:
-        error = f'Son demasiados productos para una persona (máximo {MAX_UNIDADES_INVITADO}).'
     if error:
         db.session.rollback()
         flash(error, 'error')
