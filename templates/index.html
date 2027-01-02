@@ -15,7 +15,7 @@
         <h1>Tomando pedido</h1>
         <p>Estás cargando productos a la Mesa {{ mesa_numero }}{% if rol != 'admin' %} como <strong>{{ mesero_nombre }}</strong>{% endif %}.</p>
       {% else %}
-        <h1>Nuestra carta</h1>
+        <h1>{{ 'Hola, ' ~ cliente if cliente else 'Nuestra carta' }}</h1>
         <p>Elige lo que quieras y envíalo a cocina. Pagas al final, en caja.</p>
       {% endif %}
     </div>
@@ -122,32 +122,63 @@
         </div>
 
         <fieldset class="field" style="border:0; padding:0; margin:0;">
-          <legend class="label" style="margin-bottom:.5rem;">¿A nombre de quién?</legend>
-          <div class="choice-list">
-            {% for c in cuentas %}
-              <label class="choice">
-                <input type="radio" name="cuenta" value="{{ c.id }}" form="order-form" {% if c.id == cuenta_sugerida %}checked{% endif %}>
-                <span class="choice-box">
-                  <span class="choice-radio"></span>
-                  <span class="avatar avatar-sm">{{ c.etiqueta_cuenta|inicial }}</span>
-                  <span class="choice-main"><strong>{{ c.etiqueta_cuenta }}</strong><small>Lleva {{ c.total|soles }}</small></span>
-                </span>
-              </label>
-            {% endfor %}
+          <legend class="label" style="margin-bottom:.5rem;">{{ 'Pedido a nombre de' if cliente else '¿A nombre de quién?' }}</legend>
+          {% macro opcion(c, nota) %}
             <label class="choice">
-              <input type="radio" name="cuenta" value="nueva" form="order-form" {% if cuenta_sugerida is none %}checked{% endif %}>
+              <input type="radio" name="cuenta" value="{{ c.id }}" form="order-form" {% if c.id == cuenta_sugerida %}checked{% endif %}>
+              <span class="choice-box">
+                <span class="choice-radio"></span>
+                <span class="avatar avatar-sm">{{ c.etiqueta_cuenta|inicial }}</span>
+                <span class="choice-main"><strong>{{ c.etiqueta_cuenta }}</strong><small>{{ nota }}</small></span>
+              </span>
+            </label>
+          {% endmacro %}
+          {% macro otra_persona(marcada) %}
+            <label class="choice">
+              <input type="radio" name="cuenta" value="nueva" form="order-form" {% if marcada %}checked{% endif %}>
               <span class="choice-box">
                 <span class="choice-radio"></span>
                 <span class="avatar avatar-sm avatar-ambar">{{ icon('plus') }}</span>
-                <span class="choice-main"><strong>{{ 'Otra persona' if cuentas else 'Cuenta de la mesa' }}</strong><small>{{ 'Abre una cuenta nueva' if cuentas else 'Puedes ponerle tu nombre' }}</small></span>
+                <span class="choice-main"><strong>{{ 'Otra persona' if cuentas or cliente else 'Cuenta de la mesa' }}</strong><small>{{ 'Abre una cuenta nueva' if cuentas or cliente else 'Puedes ponerle tu nombre' }}</small></span>
               </span>
             </label>
-          </div>
-          <div class="field mt-1" id="nombre-cuenta-box" {% if cuenta_sugerida is not none %}hidden{% endif %}>
-            <label class="label" for="nombre-cuenta">Nombre <span class="label-hint">(opcional)</span></label>
-            <input type="text" id="nombre-cuenta" name="nombre_cuenta" form="order-form" maxlength="{{ largo_nombre }}" class="input" placeholder="Ej. Ana — vacío = Cuenta general" autocomplete="off">
-            <span class="hint">Con un nombre, cada persona puede pagar lo suyo por separado.</span>
-          </div>
+            <div class="field mt-1" id="nombre-cuenta-box" {% if not marcada %}hidden{% endif %}>
+              <label class="label" for="nombre-cuenta">{% if cliente %}Nombre de esa persona{% else %}Nombre <span class="label-hint">(opcional)</span>{% endif %}</label>
+              <input type="text" id="nombre-cuenta" name="nombre_cuenta" form="order-form" maxlength="{{ largo_nombre }}" class="input" placeholder="{{ 'Ej. Ana' if cliente else 'Ej. Ana — vacío = Cuenta general' }}" autocomplete="off" {% if cliente %}data-obligatorio{% endif %}>
+              <span class="hint">Con un nombre, cada persona puede pagar lo suyo por separado.</span>
+            </div>
+          {% endmacro %}
+          {% if cliente %}
+            <div class="choice-list">
+              {% if propia %}
+                {{ opcion(propia, 'Tu cuenta · lleva ' ~ propia.total|soles) }}
+                {% if session.get('cuenta_id') != propia.id %}
+                  <p class="hint">En esta mesa ya hay una cuenta de {{ propia.etiqueta_cuenta }}. Si no es tuya, <a class="enlace" href="{{ url_for('login_mesa') }}">agrega tu apellido</a>.</p>
+                {% endif %}
+              {% else %}
+                <label class="choice">
+                  <input type="radio" name="cuenta" value="propia" form="order-form" checked>
+                  <span class="choice-box">
+                    <span class="choice-radio"></span>
+                    <span class="avatar avatar-sm">{{ cliente|inicial }}</span>
+                    <span class="choice-main"><strong>{{ cliente }}</strong><small>Tu cuenta</small></span>
+                  </span>
+                </label>
+              {% endif %}
+            </div>
+            <details class="otras-cuentas">
+              <summary>Pedir en la cuenta de otra persona</summary>
+              <div class="choice-list">
+                {% for c in cuentas if not propia or c.id != propia.id %}{{ opcion(c, 'Lleva ' ~ c.total|soles) }}{% endfor %}
+                {{ otra_persona(false) }}
+              </div>
+            </details>
+          {% else %}
+            <div class="choice-list">
+              {% for c in cuentas %}{{ opcion(c, 'Lleva ' ~ c.total|soles) }}{% endfor %}
+              {{ otra_persona(cuenta_sugerida is none) }}
+            </div>
+          {% endif %}
         </fieldset>
 
         <div class="field mt-2">
@@ -374,8 +405,10 @@
 
   /* Cuenta: mostrar el nombre solo al abrir una nueva */
   document.querySelectorAll('input[name="cuenta"]').forEach((r) => r.addEventListener('change', () => {
-    document.getElementById('nombre-cuenta-box').hidden = r.value !== 'nueva' || !r.checked;
-    if (r.value === 'nueva' && r.checked) document.getElementById('nombre-cuenta').focus();
+    const nombre = document.getElementById('nombre-cuenta'), nueva = r.value === 'nueva' && r.checked;
+    document.getElementById('nombre-cuenta-box').hidden = !nueva;
+    nombre.required = nueva && 'obligatorio' in nombre.dataset;
+    if (nueva) nombre.focus();
   }));
 
   /* En computadora la columna termina donde termina la pantalla: «Enviar a cocina» siempre queda a la vista */

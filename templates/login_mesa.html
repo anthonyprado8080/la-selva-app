@@ -7,18 +7,26 @@
 
 {% block auth_clase %}auth-mesa{% endblock %}
 {% block aside_imagen %}<div class="auth-foto"><img src="{{ url_for('static', filename='img/portada/pescado-frito-selvatico.jpg') }}" alt="" width="717" height="616"></div>{% endblock %}
-{% block heading %}Ingresa a tu mesa{% endblock %}
-{% block lead %}Elige tu mesa y escribe la clave que está en su tarjeta.{% endblock %}
+{% block heading %}{{ 'Ingresa tu nombre' if paso == 1 else 'Escoge tu mesa' }}{% endblock %}
+{% block lead %}{% if paso == 1 %}Así cocina y caja saben de quién es cada pedido.{% else %}Hola, <strong>{{ nombre }}</strong>. Toca el número de tu mesa y escribe la clave que está en su tarjeta. <a class="enlace" href="{{ url_for('login_mesa') }}">Cambiar nombre</a>{% endif %}{% endblock %}
 
 {% block form %}
-  {% if mesas %}
+  {% if mesas and paso == 1 %}
+    <form action="{{ url_for('login_mesa') }}" method="POST" class="auth-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
+      <div class="field">
+        <label class="label" for="nombre">Tu nombre</label>
+        <input type="text" id="nombre" name="nombre" class="input" value="{{ nombre or '' }}" maxlength="{{ largo_nombre }}" placeholder="Ej. Pablo" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" required autofocus>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Continuar</button>
+    </form>
+  {% elif mesas %}
     <form action="{{ url_for('login_mesa') }}" method="POST" class="auth-form"><input type="hidden" name="{{ CAMPO_CSRF }}" value="{{ csrf_token() }}">
       <fieldset class="field" style="border:0; padding:0; margin:0;">
         <legend class="label" style="margin-bottom:.5rem;">Número de mesa</legend>
         <div class="tile-grid">
           {% for m in mesas %}
             <label class="tile">
-              <input type="radio" name="numero_mesa" value="{{ m.numero }}" required {% if mesas|length == 1 %}checked{% endif %}>
+              <input type="radio" name="numero_mesa" value="{{ m.numero }}" required {% if mesas|length == 1 or m.numero == elegida %}checked{% endif %}>
               <span class="tile-box"><small>Mesa</small><strong>{{ m.numero }}</strong></span>
             </label>
           {% endfor %}
@@ -46,4 +54,14 @@
       </div>
     </div>
   {% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if paso == 2 %}<script>
+/* Con muchas mesas, la clave queda fuera de la pantalla del celular: al elegir mesa, se acerca sola. */
+document.querySelectorAll('input[name="numero_mesa"]').forEach((m) => m.addEventListener('change', () => {
+  const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById('mesa_pass').scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' });
+}));
+</script>{% endif %}
 {% endblock %}

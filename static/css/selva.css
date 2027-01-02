@@ -824,6 +824,10 @@ dialog.dish-sheet[open] { display: flex; }
 .order-total { display: flex; justify-content: space-between; align-items: baseline; padding: 0 0 .65rem; }
 .order-total span { font-weight: 700; color: var(--tinta-700); }
 .order-total strong { font-size: 1.45rem; font-weight: 700; color: var(--selva-800); font-variant-numeric: tabular-nums; }
+.otras-cuentas { margin-top: .6rem; }
+.otras-cuentas > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; color: var(--selva-700); text-decoration: underline; text-underline-offset: 4px; }
+.otras-cuentas > summary::-webkit-details-marker { display: none; }
+.enlace { color: var(--selva-700); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .order-send { position: sticky; bottom: 0; z-index: 2; margin: 1rem -1.35rem -1.35rem; padding: .85rem 1.35rem 1.1rem; background: var(--papel); border-top: 1px solid var(--linea); border-radius: 0 0 var(--r-lg) var(--r-lg); }
 .order-empty { text-align: center; padding: 1.25rem .5rem; color: var(--tinta-500); font-size: .92rem; }
 .order-empty .icon { width: 30px; height: 30px; color: var(--selva-200); margin: 0 auto .5rem; display: block; }

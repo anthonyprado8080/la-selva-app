@@ -86,8 +86,9 @@
               <span class="nav-user-text"><strong>{{ mesero_nombre }}</strong><span>{{ nombre_rol }} en turno</span></span>
               <a class="nav-logout" href="{{ url_for('logout_mesero') }}" title="Terminar mi turno" aria-label="Terminar mi turno">{{ icon('log-out') }}</a>
             {% else %}
-              <span class="avatar avatar-sm">{{ icon('user') }}</span>
-              <span class="nav-user-text"><strong>Mesa {{ session.get('mesa_numero') }}</strong><span>Comensal</span></span>
+              {% set comensal = session.get('cliente_nombre') %}
+              <span class="avatar avatar-sm">{% if comensal %}{{ comensal|inicial }}{% else %}{{ icon('user') }}{% endif %}</span>
+              <span class="nav-user-text"><strong>{{ comensal or 'Comensal' }}</strong><span>Mesa {{ session.get('mesa_numero') }}</span></span>
               <a class="nav-logout" href="{{ url_for('logout') }}" title="Salir de la mesa" aria-label="Salir de la mesa">{{ icon('log-out') }}</a>
             {% endif %}
           </div>

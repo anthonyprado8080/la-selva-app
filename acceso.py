@@ -53,7 +53,8 @@ PERMISOS = {
 INICIO_ROL = {'admin': 'admin_dashboard', 'cajero': 'admin_dashboard', 'mesero': 'panel_mesero',
               'cocina': 'cocina.pantalla'}
 
-CLAVES_SESION_PERSONAL = ('mesero_id', 'mesero_nombre', 'mesero_huella', 'mesa_id', 'mesa_numero', 'cuenta_id')
+CLAVES_SESION_PERSONAL = ('mesero_id', 'mesero_nombre', 'mesero_huella', 'mesa_id', 'mesa_numero', 'cuenta_id',
+                          'cliente_nombre')
 
 
 # ------------------------------------------------------------------ administración

@@ -218,10 +218,27 @@ def home():
 
 @app.route('/login-mesa', methods=['GET', 'POST'])
 def login_mesa():
+    """El cliente entra en dos pasos: primero su nombre, luego su mesa."""
+    al_paso_mesa = url_for('login_mesa', paso='mesa')
+    if request.method == 'POST' and 'numero_mesa' not in request.form:
+        nombre = limpiar_nombre_cuenta(request.form.get('nombre'))
+        if not nombre:
+            flash('Escribe tu nombre para continuar.', 'error')
+            return redirect(url_for('login_mesa'))
+        if nombre.islower():
+            nombre = nombre.title()
+        if nombre != session.get('cliente_nombre'):
+            session.pop('cuenta_id', None)  # otra persona: que no siga pidiendo en la cuenta anterior
+        session['cliente_nombre'] = nombre
+        return redirect(al_paso_mesa)
+
     if request.method == 'POST':
+        if not session.get('cliente_nombre'):
+            flash('Primero escribe tu nombre.', 'error')
+            return redirect(url_for('login_mesa'))
         if (minutos := limitador.minutos_bloqueado('mesa')):
             flash(f'Demasiados intentos fallidos. Espera {minutos} min o pídele ayuda a tu mesero.', 'error')
-            return redirect(url_for('login_mesa'))
+            return redirect(al_paso_mesa)
         numero_mesa = request.form.get('numero_mesa', type=int)
         password = request.form.get('password', '')
         mesa = Mesa.query.filter_by(numero=numero_mesa, activa=True).first() if numero_mesa is not None else None
@@ -233,10 +250,18 @@ def login_mesa():
             session.pop('cuenta_id', None)
             return redirect(url_for('ver_carta'))
         limitador.registrar_fallo('mesa')
-        flash('Número de mesa o contraseña incorrectos.', 'error')
-        return redirect(url_for('login_mesa'))
+        flash('Esa clave no corresponde a la mesa que elegiste. Revisa las dos.', 'error')
+        return redirect(url_for('login_mesa', paso='mesa', mesa=numero_mesa))
 
-    return render_template('login_mesa.html', mesas=mesas_en_servicio())
+    nombre = session.get('cliente_nombre')
+    return render_template('login_mesa.html', mesas=mesas_en_servicio(), nombre=nombre, largo_nombre=LARGO_NOMBRE_CUENTA,
+                           paso=2 if nombre and request.args.get('paso') == 'mesa' else 1,
+                           elegida=request.args.get('mesa', type=int))
+
+
+def nombre_del_cliente():
+    """Nombre que escribió al entrar; None si quien pide es del personal."""
+    return session.get('cliente_nombre') if rol_actual() == 'cliente' else None
 
 
 @app.route('/carta')
@@ -248,9 +273,14 @@ def ver_carta():
 
     mesa_id = session['mesa_id']
     cuentas = cuentas_abiertas(mesa_id)
-    sugerida = next((c.id for c in cuentas if c.id == session.get('cuenta_id')), None)
-    if sugerida is None and len(cuentas) == 1:
-        sugerida = cuentas[0].id
+    cliente = nombre_del_cliente()
+    propia = buscar_cuenta_por_nombre(mesa_id, cliente) if cliente else None
+    if cliente:
+        sugerida = propia.id if propia else None  # quien entró con su nombre pide en su cuenta, no en la de otro
+    else:
+        sugerida = next((c.id for c in cuentas if c.id == session.get('cuenta_id')), None)
+        if sugerida is None and len(cuentas) == 1:
+            sugerida = cuentas[0].id
 
     # «Más pedido»: los 3 productos con más unidades vendidas (mínimo 3), según los pedidos reales.
     unidades = db.func.sum(DetallePedido.cantidad)
@@ -269,6 +299,8 @@ def ver_carta():
                            secciones=sitio.carta_por_categoria(),
                            cuentas=cuentas,
                            cuenta_sugerida=sugerida,
+                           cliente=cliente,
+                           propia=propia,
                            seguimiento=[c for c in seguimiento if c.detalles],
                            total_mesa=round(sum(c.total for c in cuentas), 2),
                            largo_nombre=LARGO_NOMBRE_CUENTA)
@@ -300,8 +332,9 @@ def enviar_pedido():
         return redirect(url_for('ver_carta'))
 
     eleccion = request.form.get('cuenta', 'nueva')
-    if eleccion == 'nueva':
-        nombre = limpiar_nombre_cuenta(request.form.get('nombre_cuenta'))
+    if eleccion in ('nueva', 'propia'):
+        escrito = request.form.get('nombre_cuenta') if eleccion == 'nueva' else None
+        nombre = limpiar_nombre_cuenta(escrito) or nombre_del_cliente()
         pedido_actual = buscar_cuenta_por_nombre(mesa_id, nombre)
         if not pedido_actual:
             pedido_actual = Pedido(mesa_id=mesa_id, total=0.0, estado='Pendiente', nombre_cuenta=nombre)
@@ -348,7 +381,7 @@ def gracias():
 @app.route('/logout')
 def logout():
     """Sale de la mesa. El personal conserva su sesión y vuelve a su panel."""
-    for clave in ('mesa_id', 'mesa_numero', 'cuenta_id', 'cuenta_enviada'):
+    for clave in ('mesa_id', 'mesa_numero', 'cuenta_id', 'cuenta_enviada', 'cliente_nombre'):
         session.pop(clave, None)
     if rol_actual() in INICIO_ROL:
         return redirect(url_for(INICIO_ROL[rol_actual()]))
